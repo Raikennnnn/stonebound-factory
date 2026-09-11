@@ -11,14 +11,33 @@ function RollingService.Init(dataService)
 	PlayerDataService = dataService
 end
 
-local function chooseRarity(luck)
+	local function chooseRarity(luck, minRarity, maxRarity)
+	local minIndex = 1
+	local maxIndex = #Config.Rarities
+	for index, rarity in ipairs(Config.Rarities) do
+		if rarity.Name == minRarity then
+			minIndex = index
+		end
+		if rarity.Name == maxRarity then
+			maxIndex = index
+		end
+	end
 	local total = 0
-	for _, rarity in ipairs(Config.Rarities) do
-		total += rarity.Weight
+	for index, rarity in ipairs(Config.Rarities) do
+		if index >= minIndex and index <= maxIndex then
+			local weight = rarity.Weight
+			if rarity.Name == "Rare" or rarity.Name == "Epic" then
+				weight *= 1 + luck / 100
+			end
+			total += weight
+		end
 	end
 	local roll = rng:NextNumber(0, total)
 	local cursor = 0
-	for _, rarity in ipairs(Config.Rarities) do
+	for index, rarity in ipairs(Config.Rarities) do
+		if index < minIndex or index > maxIndex then
+			continue
+		end
 		local weight = rarity.Weight
 		if rarity.Name == "Rare" or rarity.Name == "Epic" then
 			weight *= 1 + luck / 100
@@ -64,7 +83,8 @@ function RollingService.Roll(player)
 	end
 	lastRollAt[player] = now
 	local totals = PlayerDataService.GetTraitTotals(player)
-	local rarity = chooseRarity(totals.Luck)
+	local platform = Config.Platforms[1]
+	local rarity = chooseRarity(totals.Luck, platform.MinRarity, platform.MaxRarity)
 	local base = chooseStone(rarity)
 	local traits = {}
 	local primary = base.TraitBias

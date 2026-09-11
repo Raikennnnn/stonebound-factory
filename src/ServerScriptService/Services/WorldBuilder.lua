@@ -46,6 +46,18 @@ function WorldBuilder.CreateLot(lotIndex, owner)
 	part(plot, "PlotBase", Vector3.new(90, 2, 70), Vector3.new(offsetX, -1, 0), Color3.fromRGB(65, 75, 82), Enum.Material.Slate)
 	local pebble = part(plot, "PebblePlatform", Vector3.new(18, 1, 18), Vector3.new(offsetX - 28, 1, 0), Color3.fromRGB(70, 130, 145), Enum.Material.Glass)
 	label(pebble, "PEBBLE PLATFORM\nRoll Stone", pebble.Position)
+	local leverBase = part(plot, "RollLever", Vector3.new(4, 2, 4), Vector3.new(offsetX - 28, 2, 10), Color3.fromRGB(55, 55, 65), Enum.Material.Metal)
+	local leverHandle = part(plot, "Handle", Vector3.new(1, 5, 1), Vector3.new(offsetX - 28, 5.5, 10), Color3.fromRGB(220, 65, 65), Enum.Material.Neon)
+	leverHandle.CFrame = CFrame.new(leverHandle.Position) * CFrame.Angles(0, 0, math.rad(-25))
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.Name = "PullPrompt"
+	prompt.ActionText = "Pull Lever"
+	prompt.ObjectText = "Pebble Roll"
+	prompt.HoldDuration = 0.35
+	prompt.MaxActivationDistance = 12
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = leverBase
+	label(leverBase, "ROLL LEVER\nPull to discover", leverBase.Position)
 	local extractor = part(plot, "Extractor", Vector3.new(14, 7, 12), Vector3.new(offsetX, 3.5, -16), Color3.fromRGB(205, 125, 55), Enum.Material.Metal)
 	label(extractor, "EXTRACTOR\nProduces Ore", extractor.Position)
 	local refinery = part(plot, "Refinery", Vector3.new(14, 7, 12), Vector3.new(offsetX + 23, 3.5, -16), Color3.fromRGB(90, 155, 220), Enum.Material.Metal)

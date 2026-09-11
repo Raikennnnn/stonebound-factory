@@ -35,6 +35,7 @@ function PlayerDataService.Initialize(player)
 		Equipped = { nil, nil, nil },
 		FactoryLevel = 1,
 		LotIndex = nil,
+		UnlockedPlatforms = { Pebble = true },
 		NextStoneUid = 0,
 	}
 	return profiles[player]
@@ -57,6 +58,20 @@ function PlayerDataService.SetLotIndex(player, lotIndex)
 	if profile then
 		profile.LotIndex = lotIndex
 	end
+end
+
+function PlayerDataService.IsPlatformUnlocked(player, platformId)
+	local profile = profiles[player]
+	return profile ~= nil and profile.UnlockedPlatforms[platformId] == true
+end
+
+function PlayerDataService.UnlockPlatform(player, platformId)
+	local profile = profiles[player]
+	if not profile then
+		return false
+	end
+	profile.UnlockedPlatforms[platformId] = true
+	return true
 end
 
 function PlayerDataService.AddCredits(player, amount)
@@ -158,6 +173,7 @@ function PlayerDataService.Snapshot(player)
 		Shards = profile.Shards,
 		FactoryLevel = profile.FactoryLevel,
 		LotIndex = profile.LotIndex,
+		UnlockedPlatforms = table.clone(profile.UnlockedPlatforms),
 		Inventory = {},
 		Equipped = table.clone(profile.Equipped),
 	}

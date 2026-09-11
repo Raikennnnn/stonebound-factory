@@ -20,6 +20,15 @@ Config.Traits = {
 	Yield = { Min = 1, Max = 10, Suffix = "% Yield" },
 }
 
+Config.Platforms = {
+	{ Id = "Pebble", Name = "Pebble Platform", Description = "Common to Rare stones", MinRarity = "Common", MaxRarity = "Rare", UnlockCost = 0, RequiredLevel = 1 },
+	{ Id = "Crystal", Name = "Crystal Platform", Description = "Rare to Epic stones", MinRarity = "Rare", MaxRarity = "Epic", UnlockCost = 250, RequiredLevel = 2 },
+	{ Id = "Ancient", Name = "Ancient Platform", Description = "Epic discoveries", MinRarity = "Epic", MaxRarity = "Epic", UnlockCost = 600, RequiredLevel = 3 },
+	{ Id = "Magma", Name = "Magma Platform", Description = "Volcanic stone discoveries", UnlockCost = 1200, RequiredLevel = 4 },
+	{ Id = "Celestial", Name = "Celestial Platform", Description = "Stones from the upper sky", UnlockCost = 2500, RequiredLevel = 5 },
+	{ Id = "Void", Name = "Void Platform", Description = "The rarest discoveries", UnlockCost = 5000, RequiredLevel = 6 },
+}
+
 Config.PebbleStones = {
 	{ Id = "RiverPebble", Name = "River Pebble", Rarity = "Common", TraitBias = "Yield" },
 	{ Id = "IronNodule", Name = "Iron Nodule", Rarity = "Common", TraitBias = "Profit" },
