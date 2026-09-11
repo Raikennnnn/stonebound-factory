@@ -1,0 +1,37 @@
+# Stonebound Factory
+
+First playable vertical slice for **Stonebound Factory** — roll stones, power machines, and build your fortune.
+
+## Prerequisites
+
+- Roblox Studio with a blank Baseplate experience.
+- Rojo CLI and the Rojo Studio plugin.
+
+## Run
+
+```text
+rojo serve
+```
+
+In Roblox Studio, connect the Rojo plugin to the running server and press Play. The server creates a placeholder plot with a Pebble Platform, Extractor, Refinery, and Upgrade Pad.
+
+## Current slice
+
+- Free server-authoritative Pebble rolls with a short cooldown.
+- Roll result preview with name, rarity, traits, and purchase price.
+- Credits purchase or skip.
+- Three equipped-stone slots.
+- Extractor produces Ore; Refinery converts Ore into Credits.
+- Profit, Luck, and Yield traits affect the loop.
+- One factory production upgrade.
+- No DataStore yet; progress resets between server sessions until the loop is proven.
+
+## Studio test checklist
+
+1. Join a test server.
+2. Press **Roll Stone** and inspect the result.
+3. Buy the result, then equip it from the inventory list.
+4. Watch Ore and Credits change as the Extractor and Refinery run.
+5. Press **Upgrade Factory** once the upgrade cost is affordable.
+6. Test with multiple players and attempt rapid or invalid requests; the server owns all rolls, prices, inventory, and currency.
+

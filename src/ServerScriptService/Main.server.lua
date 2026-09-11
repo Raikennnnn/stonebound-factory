@@ -1,0 +1,89 @@
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Services = script.Parent.Services
+local PlayerDataService = require(Services.PlayerDataService)
+local RollingService = require(Services.RollingService)
+local MachineService = require(Services.MachineService)
+local ProgressionService = require(Services.ProgressionService)
+local WorldBuilder = require(Services.WorldBuilder)
+
+local remotes = ReplicatedStorage:FindFirstChild("StoneboundRemotes") or Instance.new("Folder")
+remotes.Name = "StoneboundRemotes"
+remotes.Parent = ReplicatedStorage
+
+local function remoteFunction(name)
+	local remote = remotes:FindFirstChild(name) or Instance.new("RemoteFunction")
+	remote.Name = name
+	remote.Parent = remotes
+	return remote
+end
+
+local function remoteEvent(name)
+	local remote = remotes:FindFirstChild(name) or Instance.new("RemoteEvent")
+	remote.Name = name
+	remote.Parent = remotes
+	return remote
+end
+
+local Roll = remoteFunction("Roll")
+local Purchase = remoteFunction("Purchase")
+local Skip = remoteFunction("Skip")
+local Equip = remoteFunction("Equip")
+local Upgrade = remoteFunction("Upgrade")
+local GetState = remoteFunction("GetState")
+local StateUpdated = remoteEvent("StateUpdated")
+
+local function broadcast(player)
+	if player and player.Parent then
+		StateUpdated:FireClient(player, PlayerDataService.Snapshot(player), ProgressionService.GetUpgradeCost(player))
+	end
+end
+
+RollingService.Init(PlayerDataService)
+ProgressionService.Init(PlayerDataService)
+MachineService.Init(PlayerDataService, broadcast)
+WorldBuilder.Build()
+
+Players.PlayerAdded:Connect(function(player)
+	PlayerDataService.Initialize(player)
+	player.CharacterAdded:Connect(function()
+		task.wait(1)
+		broadcast(player)
+	end)
+end)
+
+Players.PlayerRemoving:Connect(function(player)
+	RollingService.Clear(player)
+	PlayerDataService.Remove(player)
+end)
+
+Roll.OnServerInvoke = function(player)
+		return RollingService.Roll(player)
+end
+
+Purchase.OnServerInvoke = function(player)
+		local response = RollingService.Purchase(player)
+		broadcast(player)
+		return response
+end
+
+Skip.OnServerInvoke = function(player)
+		return RollingService.Skip(player)
+end
+
+Equip.OnServerInvoke = function(player, uid, slot)
+		local ok, message = PlayerDataService.EquipStone(player, uid, slot)
+		broadcast(player)
+		return { Ok = ok, Message = message or "Stone equipped." }
+end
+
+Upgrade.OnServerInvoke = function(player)
+		local response = ProgressionService.UpgradeFactory(player)
+		broadcast(player)
+		return response
+end
+
+GetState.OnServerInvoke = function(player)
+		return { Snapshot = PlayerDataService.Snapshot(player), UpgradeCost = ProgressionService.GetUpgradeCost(player) }
+end
