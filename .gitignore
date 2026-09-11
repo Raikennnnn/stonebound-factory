@@ -5,3 +5,4 @@
 *.rbxmx
 node_modules/
 .rojo/
+*-transport.zip
