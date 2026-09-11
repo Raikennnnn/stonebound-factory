@@ -6,7 +6,7 @@ local PlayerDataService = require(Services.PlayerDataService)
 local RollingService = require(Services.RollingService)
 local MachineService = require(Services.MachineService)
 local ProgressionService = require(Services.ProgressionService)
-local WorldBuilder = require(Services.WorldBuilder)
+local LotService = require(Services.LotService)
 
 local remotes = ReplicatedStorage:FindFirstChild("StoneboundRemotes") or Instance.new("Folder")
 remotes.Name = "StoneboundRemotes"
@@ -42,11 +42,18 @@ end
 
 RollingService.Init(PlayerDataService)
 ProgressionService.Init(PlayerDataService)
-MachineService.Init(PlayerDataService, broadcast)
-WorldBuilder.Build()
+LotService.Init()
+MachineService.Init(PlayerDataService, broadcast, LotService)
 
 Players.PlayerAdded:Connect(function(player)
 	PlayerDataService.Initialize(player)
+	local assigned, lotIndexOrMessage = LotService.Assign(player)
+	if not assigned then
+		PlayerDataService.Remove(player)
+		player:Kick(lotIndexOrMessage)
+		return
+	end
+	PlayerDataService.SetLotIndex(player, lotIndexOrMessage)
 	player.CharacterAdded:Connect(function()
 		task.wait(1)
 		broadcast(player)
@@ -55,6 +62,7 @@ end)
 
 Players.PlayerRemoving:Connect(function(player)
 	RollingService.Clear(player)
+	LotService.Release(player)
 	PlayerDataService.Remove(player)
 end)
 

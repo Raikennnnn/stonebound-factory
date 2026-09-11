@@ -15,6 +15,8 @@ rojo serve
 
 In Roblox Studio, connect the Rojo plugin to the running server and press Play. The server creates a placeholder plot with a Pebble Platform, Extractor, Refinery, and Upgrade Pad.
 
+The current test build supports one owned lot per server. The lot allocator is reusable for a later expansion to seven lots; raise `Config.MaxLots` only after this loop is proven.
+
 ## Current slice
 
 - Free server-authoritative Pebble rolls with a short cooldown.
@@ -33,5 +35,4 @@ In Roblox Studio, connect the Rojo plugin to the running server and press Play. 
 3. Buy the result, then equip it from the inventory list.
 4. Watch Ore and Credits change as the Extractor and Refinery run.
 5. Press **Upgrade Factory** once the upgrade cost is affordable.
-6. Test with multiple players and attempt rapid or invalid requests; the server owns all rolls, prices, inventory, and currency.
-
+6. Attempt rapid or invalid requests; the server owns all rolls, prices, inventory, and currency.

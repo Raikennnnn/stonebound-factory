@@ -4,15 +4,17 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local MachineService = {}
 local PlayerDataService
 local broadcast
+local LotService
 
-function MachineService.Init(dataService, broadcastFunction)
+function MachineService.Init(dataService, broadcastFunction, lotService)
 	PlayerDataService = dataService
 	broadcast = broadcastFunction
+	LotService = lotService
 	 task.spawn(function()
 		while true do
 			task.wait(1)
 			for player, profile in pairs(PlayerDataService.Profiles()) do
-				if player.Parent and profile then
+				if player.Parent and profile and LotService.HasLot(player) then
 					MachineService.Tick(player)
 				end
 			end

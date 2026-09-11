@@ -1,5 +1,7 @@
 local Config = {}
 
+Config.MaxLots = 1
+Config.LotSpacing = 110
 Config.RollCooldown = 3
 Config.StartingCredits = 100
 Config.StartingOre = 0

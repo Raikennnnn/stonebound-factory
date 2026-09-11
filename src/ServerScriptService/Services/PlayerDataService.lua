@@ -34,6 +34,7 @@ function PlayerDataService.Initialize(player)
 		Inventory = {},
 		Equipped = { nil, nil, nil },
 		FactoryLevel = 1,
+		LotIndex = nil,
 		NextStoneUid = 0,
 	}
 	return profiles[player]
@@ -49,6 +50,13 @@ end
 
 function PlayerDataService.Profiles()
 	return profiles
+end
+
+function PlayerDataService.SetLotIndex(player, lotIndex)
+	local profile = profiles[player]
+	if profile then
+		profile.LotIndex = lotIndex
+	end
 end
 
 function PlayerDataService.AddCredits(player, amount)
@@ -149,6 +157,7 @@ function PlayerDataService.Snapshot(player)
 		Ore = profile.Ore,
 		Shards = profile.Shards,
 		FactoryLevel = profile.FactoryLevel,
+		LotIndex = profile.LotIndex,
 		Inventory = {},
 		Equipped = table.clone(profile.Equipped),
 	}
