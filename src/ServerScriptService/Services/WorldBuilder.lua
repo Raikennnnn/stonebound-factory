@@ -1,7 +1,7 @@
-local WorldBuilder = {}
-
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
+
+local WorldBuilder = {}
 
 local function part(parent, name, size, position, color, material)
 	local object = Instance.new("Part")
@@ -17,10 +17,18 @@ local function part(parent, name, size, position, color, material)
 	return object
 end
 
-local function label(parent, text, position)
+local function glow(object, color, brightness, range)
+	local light = Instance.new("PointLight")
+	light.Color = color
+	light.Brightness = brightness or 1
+	light.Range = range or 12
+	light.Parent = object
+end
+
+local function label(parent, text)
 	local billboard = Instance.new("BillboardGui")
 	billboard.Name = "Label"
-	billboard.Size = UDim2.fromOffset(220, 50)
+	billboard.Size = UDim2.fromOffset(240, 64)
 	billboard.StudsOffset = Vector3.new(0, 4, 0)
 	billboard.AlwaysOnTop = true
 	billboard.Parent = parent
@@ -29,11 +37,28 @@ local function label(parent, text, position)
 	textLabel.BackgroundTransparency = 1
 	textLabel.Text = text
 	textLabel.TextColor3 = Color3.new(1, 1, 1)
-	textLabel.TextStrokeTransparency = 0.25
+	textLabel.TextStrokeTransparency = 0.15
 	textLabel.TextScaled = true
-	textLabel.Font = Enum.Font.GothamBold
+	textLabel.Font = Enum.Font.GothamBlack
 	textLabel.Parent = billboard
 	return billboard
+end
+
+local function machine(parent, name, position, color, accent, title)
+	local model = Instance.new("Model")
+	model.Name = name
+	model.Parent = parent
+	local body = part(model, "Body", Vector3.new(14, 7, 12), position, color, Enum.Material.Metal)
+	part(model, "Cap", Vector3.new(16, 1, 14), position + Vector3.new(0, 4, 0), accent, Enum.Material.Metal)
+	local screen = part(model, "StatusLight", Vector3.new(6, 1, 0.4), position + Vector3.new(0, 1.2, -6.15), Color3.fromRGB(80, 245, 255), Enum.Material.Neon)
+	part(model, "LegA", Vector3.new(2, 2, 2), position + Vector3.new(-5, -4, -4), accent, Enum.Material.Metal)
+	part(model, "LegB", Vector3.new(2, 2, 2), position + Vector3.new(5, -4, -4), accent, Enum.Material.Metal)
+	part(model, "Pipe", Vector3.new(2, 4, 2), position + Vector3.new(0, 7, 0), accent, Enum.Material.Metal)
+	local coil = part(model, "Coil", Vector3.new(5, 0.8, 5), position + Vector3.new(0, 9, 0), Color3.fromRGB(120, 230, 255), Enum.Material.Neon)
+	coil.Shape = Enum.PartType.Cylinder
+	glow(screen, Color3.fromRGB(80, 245, 255), 1.5, 16)
+	label(body, title)
+	return model
 end
 
 function WorldBuilder.CreateLot(lotIndex, owner)
@@ -43,11 +68,23 @@ function WorldBuilder.CreateLot(lotIndex, owner)
 	plot:SetAttribute("LotIndex", lotIndex)
 	plot:SetAttribute("OwnerUserId", owner.UserId)
 	plot:SetAttribute("OwnerName", owner.DisplayName)
-	part(plot, "PlotBase", Vector3.new(90, 2, 70), Vector3.new(offsetX, -1, 0), Color3.fromRGB(65, 75, 82), Enum.Material.Slate)
-	local pebble = part(plot, "PebblePlatform", Vector3.new(18, 1, 18), Vector3.new(offsetX - 28, 1, 0), Color3.fromRGB(70, 130, 145), Enum.Material.Glass)
-	label(pebble, "PEBBLE PLATFORM\nRoll Stone", pebble.Position)
-	local leverBase = part(plot, "RollLever", Vector3.new(4, 2, 4), Vector3.new(offsetX - 28, 2, 10), Color3.fromRGB(55, 55, 65), Enum.Material.Metal)
-	local leverHandle = part(plot, "Handle", Vector3.new(1, 5, 1), Vector3.new(offsetX - 28, 5.5, 10), Color3.fromRGB(220, 65, 65), Enum.Material.Neon)
+
+	part(plot, "PlotBase", Vector3.new(90, 2, 70), Vector3.new(offsetX, -1, 0), Color3.fromRGB(75, 190, 80), Enum.Material.Grass)
+	part(plot, "FrontPath", Vector3.new(14, 0.25, 48), Vector3.new(offsetX, 0.15, 7), Color3.fromRGB(190, 125, 70), Enum.Material.Ground)
+	part(plot, "MachinePath", Vector3.new(48, 0.25, 10), Vector3.new(offsetX + 10, 0.15, -16), Color3.fromRGB(190, 125, 70), Enum.Material.Ground)
+	part(plot, "BackWall", Vector3.new(90, 5, 2), Vector3.new(offsetX, 1.5, -34), Color3.fromRGB(45, 90, 120), Enum.Material.Slate)
+
+	local pebble = part(plot, "PebblePlatform", Vector3.new(20, 1, 20), Vector3.new(offsetX - 28, 1, 0), Color3.fromRGB(30, 160, 205), Enum.Material.Neon)
+	glow(pebble, Color3.fromRGB(30, 210, 255), 1.2, 20)
+	label(pebble, "PEBBLE PLATFORM\nCommon → Rare")
+
+	local wheel = part(plot, "RollWheel", Vector3.new(8, 1, 8), Vector3.new(offsetX - 28, 4, 0), Color3.fromRGB(255, 190, 30), Enum.Material.Neon)
+	wheel.Shape = Enum.PartType.Cylinder
+	wheel.CFrame = CFrame.new(wheel.Position) * CFrame.Angles(0, 0, math.rad(90))
+	glow(wheel, Color3.fromRGB(255, 175, 30), 1.5, 14)
+
+	local leverBase = part(plot, "RollLever", Vector3.new(4, 2, 4), Vector3.new(offsetX - 28, 2, 11), Color3.fromRGB(55, 55, 65), Enum.Material.Metal)
+	local leverHandle = part(plot, "Handle", Vector3.new(1, 5, 1), Vector3.new(offsetX - 28, 5.5, 11), Color3.fromRGB(235, 55, 65), Enum.Material.Neon)
 	leverHandle.CFrame = CFrame.new(leverHandle.Position) * CFrame.Angles(0, 0, math.rad(-25))
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = "PullPrompt"
@@ -57,22 +94,27 @@ function WorldBuilder.CreateLot(lotIndex, owner)
 	prompt.MaxActivationDistance = 12
 	prompt.RequiresLineOfSight = false
 	prompt.Parent = leverBase
-	label(leverBase, "ROLL LEVER\nPull to discover", leverBase.Position)
-	local extractor = part(plot, "Extractor", Vector3.new(14, 7, 12), Vector3.new(offsetX, 3.5, -16), Color3.fromRGB(205, 125, 55), Enum.Material.Metal)
-	label(extractor, "EXTRACTOR\nProduces Ore", extractor.Position)
-	local refinery = part(plot, "Refinery", Vector3.new(14, 7, 12), Vector3.new(offsetX + 23, 3.5, -16), Color3.fromRGB(90, 155, 220), Enum.Material.Metal)
-	label(refinery, "REFINERY\nOre → Credits", refinery.Position)
-	local upgrade = part(plot, "UpgradePad", Vector3.new(12, 1, 12), Vector3.new(offsetX + 24, 1, 13), Color3.fromRGB(125, 85, 200), Enum.Material.Neon)
-	label(upgrade, "UPGRADE PAD\nImprove Factory", upgrade.Position)
+	label(leverBase, "ROLL LEVER\nPull to discover")
+
+	machine(plot, "Extractor", Vector3.new(offsetX, 4, -16), Color3.fromRGB(45, 105, 190), Color3.fromRGB(80, 150, 235), "EXTRACTOR\nProduces Ore")
+	machine(plot, "Refinery", Vector3.new(offsetX + 23, 4, -16), Color3.fromRGB(50, 90, 165), Color3.fromRGB(70, 190, 235), "REFINERY\nOre → Credits")
+
+	local board = part(plot, "UpgradeBoard", Vector3.new(20, 7, 1), Vector3.new(offsetX + 24, 4, 14), Color3.fromRGB(120, 55, 190), Enum.Material.Wood)
+	local boardFace = part(plot, "UpgradeBoardFace", Vector3.new(18, 5, 0.3), Vector3.new(offsetX + 24, 4.2, 13.4), Color3.fromRGB(245, 70, 220), Enum.Material.Neon)
+	label(boardFace, "FACTORY UPGRADES\nOpen Upgrade GUI")
+
 	local spawn = Instance.new("SpawnLocation")
 	spawn.Name = "FactorySpawn"
 	spawn.Size = Vector3.new(8, 1, 8)
-	spawn.Position = Vector3.new(offsetX, 1, 20)
+	spawn.Position = Vector3.new(offsetX, 1, 25)
 	spawn.Anchored = true
 	spawn.Neutral = true
-	spawn.Color = Color3.fromRGB(80, 180, 100)
+	spawn.Color = Color3.fromRGB(80, 220, 105)
 	spawn.Parent = plot
-	label(spawn, string.format("%s's FACTORY", owner.DisplayName), spawn.Position)
+	label(spawn, string.format("%s's FACTORY", owner.DisplayName))
+
+	local ownerSign = part(plot, "OwnerSign", Vector3.new(16, 4, 1), Vector3.new(offsetX, 3, 31), Color3.fromRGB(25, 35, 60), Enum.Material.Wood)
+	label(ownerSign, "STONEBOUND FACTORY")
 	return plot
 end
 

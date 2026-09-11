@@ -13,7 +13,7 @@ First playable vertical slice for **Stonebound Factory** — roll stones, power 
 rojo serve
 ```
 
-In Roblox Studio, connect the Rojo plugin to the running server and press Play. The server creates one owned placeholder lot with a Pebble Platform, a physical red roll lever, an Extractor, a Refinery, and an Upgrade Pad.
+In Roblox Studio, connect the Rojo plugin to the running server and press Play. The server creates one owned colorful placeholder lot with a Pebble Platform and wheel, a physical red roll lever, blue production machines, and an Upgrade Board.
 
 The current test build supports one owned lot per server. The lot allocator is reusable for a later expansion to seven lots; raise `Config.MaxLots` only after this loop is proven.
 

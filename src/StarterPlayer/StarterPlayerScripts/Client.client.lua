@@ -31,11 +31,11 @@ local function make(className, props, parent)
 end
 
 local root = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 }, gui)
-local header = make("Frame", { Size = UDim2.new(1, 0, 0, 70), BackgroundColor3 = Color3.fromRGB(25, 30, 38), BorderSizePixel = 0 }, root)
+local header = make("Frame", { Size = UDim2.new(1, 0, 0, 62), BackgroundColor3 = Color3.fromRGB(25, 30, 38), BackgroundTransparency = 0.08, BorderSizePixel = 0 }, root)
 make("TextLabel", { Size = UDim2.new(0.5, 0, 1, 0), Position = UDim2.fromOffset(20, 0), BackgroundTransparency = 1, Text = "STONEBOUND FACTORY", TextColor3 = Color3.fromRGB(255, 220, 125), Font = Enum.Font.GothamBlack, TextSize = 24, TextXAlignment = Enum.TextXAlignment.Left }, header)
 local resources = make("TextLabel", { Size = UDim2.new(0.45, -20, 1, 0), Position = UDim2.new(0.55, 0, 0, 0), BackgroundTransparency = 1, TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.GothamBold, TextSize = 18, TextXAlignment = Enum.TextXAlignment.Right }, header)
 
-local left = make("Frame", { Size = UDim2.new(0.43, 0, 0.78, 0), Position = UDim2.new(0.03, 0, 0.13, 0), BackgroundColor3 = Color3.fromRGB(35, 42, 53), BorderSizePixel = 0 }, root)
+local left = make("Frame", { Size = UDim2.new(0.29, 0, 0.47, 0), Position = UDim2.new(0.02, 0, 0.14, 0), BackgroundColor3 = Color3.fromRGB(35, 42, 53), BackgroundTransparency = 0.08, BorderSizePixel = 0 }, root)
 make("TextLabel", { Size = UDim2.new(1, -30, 0, 45), Position = UDim2.fromOffset(15, 10), BackgroundTransparency = 1, Text = "Pebble Platform", TextColor3 = Color3.fromRGB(110, 220, 235), Font = Enum.Font.GothamBold, TextSize = 24, TextXAlignment = Enum.TextXAlignment.Left }, left)
 make("TextLabel", { Size = UDim2.new(1, -30, 0, 40), Position = UDim2.fromOffset(15, 53), BackgroundTransparency = 1, Text = "Free pull • Common to Rare", TextColor3 = Color3.fromRGB(190, 200, 215), Font = Enum.Font.Gotham, TextSize = 16, TextXAlignment = Enum.TextXAlignment.Left }, left)
 make("TextLabel", { Size = UDim2.new(1, -30, 0, 52), Position = UDim2.fromOffset(15, 100), BackgroundColor3 = Color3.fromRGB(55, 155, 170), Text = "PULL THE LEVER\nWalk to the red lever in your lot", TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.GothamBlack, TextSize = 18, TextWrapped = true }, left)
@@ -44,7 +44,7 @@ local buyButton = make("TextButton", { Size = UDim2.new(0.48, -10, 0, 44), Posit
 local skipButton = make("TextButton", { Size = UDim2.new(0.48, -10, 0, 44), Position = UDim2.new(0.52, 0, 0, 305), BackgroundColor3 = Color3.fromRGB(100, 105, 115), Text = "SKIP", TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.GothamBold, TextSize = 18 }, left)
 local message = make("TextLabel", { Size = UDim2.new(1, -30, 0, 55), Position = UDim2.fromOffset(15, 360), BackgroundTransparency = 1, Text = "", TextColor3 = Color3.fromRGB(255, 220, 125), Font = Enum.Font.Gotham, TextSize = 16, TextWrapped = true }, left)
 
-local right = make("Frame", { Size = UDim2.new(0.48, 0, 0.78, 0), Position = UDim2.new(0.49, 0, 0.13, 0), BackgroundColor3 = Color3.fromRGB(35, 42, 53), BorderSizePixel = 0 }, root)
+local right = make("Frame", { Size = UDim2.new(0.28, 0, 0.62, 0), Position = UDim2.new(0.70, 0, 0.14, 0), BackgroundColor3 = Color3.fromRGB(35, 42, 53), BackgroundTransparency = 0.08, BorderSizePixel = 0 }, root)
 make("TextLabel", { Size = UDim2.new(1, -30, 0, 42), Position = UDim2.fromOffset(15, 10), BackgroundTransparency = 1, Text = "Factory Floor", TextColor3 = Color3.fromRGB(255, 220, 125), Font = Enum.Font.GothamBold, TextSize = 24, TextXAlignment = Enum.TextXAlignment.Left }, right)
 local machines = make("TextLabel", { Size = UDim2.new(1, -30, 0, 60), Position = UDim2.fromOffset(15, 52), BackgroundColor3 = Color3.fromRGB(45, 53, 67), Text = "EXTRACTOR\nProducing Ore...\nREFINERY\nConverting Ore into Credits...", TextColor3 = Color3.fromRGB(190, 220, 235), Font = Enum.Font.Gotham, TextSize = 16, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top }, right)
 make("TextLabel", { Size = UDim2.new(1, -30, 0, 35), Position = UDim2.fromOffset(15, 122), BackgroundTransparency = 1, Text = "Equipped Stones (3 slots)", TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.GothamBold, TextSize = 18, TextXAlignment = Enum.TextXAlignment.Left }, right)
@@ -54,7 +54,7 @@ local inventoryLayout = make("UIListLayout", { Padding = UDim.new(0, 6), SortOrd
 local upgradeButton = make("TextButton", { Size = UDim2.new(1, -30, 0, 48), Position = UDim2.fromOffset(15, 375), BackgroundColor3 = Color3.fromRGB(125, 85, 200), Text = "OPEN UPGRADE GUI", TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.GothamBold, TextSize = 18 }, right)
 local levelText = make("TextLabel", { Size = UDim2.new(1, -30, 0, 32), Position = UDim2.fromOffset(15, 430), BackgroundTransparency = 1, TextColor3 = Color3.fromRGB(200, 205, 215), Font = Enum.Font.Gotham, TextSize = 15, TextXAlignment = Enum.TextXAlignment.Left }, right)
 
-local upgradePanel = make("Frame", { Size = UDim2.new(0.6, 0, 0.76, 0), Position = UDim2.new(0.2, 0, 0.14, 0), BackgroundColor3 = Color3.fromRGB(27, 33, 43), BorderColor3 = Color3.fromRGB(255, 220, 125), BorderSizePixel = 2, Visible = false }, root)
+local upgradePanel = make("Frame", { Size = UDim2.new(0.58, 0, 0.74, 0), Position = UDim2.new(0.21, 0, 0.13, 0), BackgroundColor3 = Color3.fromRGB(27, 33, 43), BorderColor3 = Color3.fromRGB(255, 220, 125), BorderSizePixel = 2, Visible = false }, root)
 make("TextLabel", { Size = UDim2.new(1, -70, 0, 48), Position = UDim2.fromOffset(20, 10), BackgroundTransparency = 1, Text = "FACTORY UPGRADES", TextColor3 = Color3.fromRGB(255, 220, 125), Font = Enum.Font.GothamBlack, TextSize = 24, TextXAlignment = Enum.TextXAlignment.Left }, upgradePanel)
 local closeUpgrades = make("TextButton", { Size = UDim2.fromOffset(42, 38), Position = UDim2.new(1, -55, 0, 12), BackgroundColor3 = Color3.fromRGB(100, 105, 115), Text = "X", TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.GothamBold, TextSize = 20 }, upgradePanel)
 local factoryUpgradeButton = make("TextButton", { Size = UDim2.new(1, -40, 0, 48), Position = UDim2.fromOffset(20, 65), BackgroundColor3 = Color3.fromRGB(125, 85, 200), Text = "UPGRADE FACTORY", TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.GothamBold, TextSize = 18 }, upgradePanel)
