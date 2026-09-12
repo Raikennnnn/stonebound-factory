@@ -17,6 +17,10 @@ In Roblox Studio, connect the Rojo plugin to the running server and press Play. 
 
 The current test build supports one owned lot per server. The lot allocator is reusable for a later expansion to seven lots; raise `Config.MaxLots` only after this loop is proven.
 
+## Assets
+
+- `assets/StoneboundFactoryLogo.png` — transparent game logo for thumbnails, title cards, and the in-game HUD. Upload it through Roblox Studio's Asset Manager before assigning it an image asset ID.
+
 ## Current slice
 
 - Free server-authoritative Pebble rolls with a short cooldown.
