@@ -32,12 +32,13 @@ The current test build supports one owned lot per server. The lot allocator is r
 - Profit, Luck, and Yield traits affect the loop.
 - One factory production upgrade.
 - Upgrade GUI with the factory upgrade and five future platform slots.
+- Compact button-only navigation rail; Roll, Stones, Factory, Upgrades, and Index open as small overlays so the lot remains visible.
 - No DataStore yet; progress resets between server sessions until the loop is proven.
 
 ## Studio test checklist
 
 1. Join a test server.
-2. Press **Roll Stone** and inspect the result.
+2. Walk to the red lever in your lot and hold the prompt to pull it.
 3. Buy the result, then equip it from the inventory list.
 4. Watch Ore and Credits change as the Extractor and Refinery run.
 5. Press **Upgrade Factory** once the upgrade cost is affordable.
