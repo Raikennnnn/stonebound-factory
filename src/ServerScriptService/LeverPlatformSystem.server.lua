@@ -11,8 +11,9 @@ local ProgressionService = require(ServerScriptService.Services.ProgressionServi
 
 local remotes = ReplicatedStorage:WaitForChild("StoneboundRemotes")
 local StateUpdated = remotes:WaitForChild("StateUpdated")
+local RollResult = remotes:WaitForChild("RollResult")
 
-local ROLL_DURATION = 3.25
+local ROLL_DURATION = 2.3
 local REROLL_COOLDOWN = 5
 local SHUFFLE_FINAL_WINDOW = 0.24
 local registeredLots = setmetatable({}, { __mode = "k" })
@@ -30,13 +31,14 @@ local function commaNumber(value)
 	return text
 end
 
-local function hasUniqueTrait(traits)
+local function specialTrait(traits)
 	for _, trait in ipairs(traits or {}) do
-		if trait.IsUnique == true then
-			return true
+		local special = Config.GetSpecialTrait(trait.Name)
+		if special then
+			return special
 		end
 	end
-	return false
+	return nil
 end
 
 local function announceState(player)
@@ -50,13 +52,17 @@ local function announceState(player)
 	end
 end
 
-local COMMON_VISUAL_NAMES = {
+local SHUFFLE_VISUAL_NAMES = {
 	"Cobble Stone",
 	"River Pebble",
 	"Coal Chunk",
 	"Copper Nodule",
 	"Slate Shard",
 	"Ironstone",
+	"Blue Quartz",
+	"Ember Geode",
+	"Sunstone",
+	"Eclipse Fragment",
 }
 
 local function visualParts(visual)
@@ -117,20 +123,9 @@ end
 local function stoneTemplate(result)
 	local stones = ServerStorage:FindFirstChild("Models")
 	stones = stones and stones:FindFirstChild("Stones")
-	local common = stones and stones:FindFirstChild("Common")
-	if not common then return nil end
-	local displayName = result and (result.Name or result.DisplayName)
-	if displayName then
-		local direct = common:FindFirstChild(displayName)
-		if direct and templateHasRenderableMesh(direct) then return direct end
-	end
-	local stoneId = result and result.Id
-	if stoneId then
-		for _, candidate in ipairs(common:GetChildren()) do
-			if candidate:GetAttribute("StoneId") == stoneId and templateHasRenderableMesh(candidate) then
-				return candidate
-			end
-		end
+	local template = stones and result and stones:FindFirstChild(result.Name, true)
+	if template and (template:GetAttribute("Generated") or templateHasRenderableMesh(template)) then
+		return template
 	end
 	return nil
 end
@@ -260,20 +255,7 @@ local function setStoneAppearance(stone, result)
 		or stone:GetAttribute("PreserveStonePalette") == true
 	)
 	local mutation = result.Mutation or "None"
-	local tint
-	if mutation == "Steam-Charged" then
-		tint = Color3.fromRGB(100, 220, 255)
-	elseif mutation == "Gold" then
-		tint = Color3.fromRGB(255, 194, 45)
-	elseif mutation == "Arcane" then
-		tint = Color3.fromRGB(155, 75, 255)
-	elseif mutation == "Clockwork" then
-		tint = Color3.fromRGB(205, 125, 45)
-	elseif mutation == "Runeforged" then
-		tint = Color3.fromRGB(255, 65, 35)
-	elseif mutation == "Aetherbound" then
-		tint = Color3.fromRGB(120, 235, 255)
-	end
+	local tint = Config.GetMutation(mutation).Color
 
 	for _, part in ipairs(visualParts(stone)) do
 		if not preservePalette then
@@ -687,7 +669,7 @@ local function registerLot(lot)
 			if center then
 				local entry = {
 					Center = center,
-					Index = ((platformNumber - 1) * 2) % #COMMON_VISUAL_NAMES,
+					Index = ((platformNumber - 1) * 2) % #SHUFFLE_VISUAL_NAMES,
 					NextSwapAt = 0,
 					Visual = nil,
 					Pool = {},
@@ -695,7 +677,7 @@ local function registerLot(lot)
 					ShowingFinal = false,
 				}
 				groups[platformNumber] = entry
-				for index, stoneName in ipairs(COMMON_VISUAL_NAMES) do
+				for index, stoneName in ipairs(SHUFFLE_VISUAL_NAMES) do
 					local visual = createStoneVisual(
 						{ Name = stoneName, Rarity = "Common", Mutation = "None" },
 						string.format("P%d_ShuffleOption_%d", platformNumber, index),
@@ -733,7 +715,7 @@ local function registerLot(lot)
 						end
 						entry.NextSwapAt = math.huge
 					else
-						entry.Index = (entry.Index % #COMMON_VISUAL_NAMES) + 1
+						entry.Index = (entry.Index % #SHUFFLE_VISUAL_NAMES) + 1
 						showPoolVisual(entry, entry.Index)
 						local interval = 0.075 + (progress ^ 3) * 0.22
 						entry.NextSwapAt = elapsed + interval
@@ -793,8 +775,8 @@ local function registerLot(lot)
 
 				local infoGui = Instance.new("BillboardGui")
 				infoGui.Name = "StoneInfo"
-				infoGui.Size = UDim2.fromOffset(210, 48)
-				infoGui.StudsOffsetWorldSpace = Vector3.new(0, 3, 0)
+				infoGui.Size = UDim2.fromOffset(340, 84)
+				infoGui.StudsOffsetWorldSpace = Vector3.new(0, 3.4, 0)
 				infoGui.AlwaysOnTop = true
 				infoGui.MaxDistance = 100
 				infoGui.Parent = infoAnchor
@@ -804,17 +786,20 @@ local function registerLot(lot)
 				info.BackgroundTransparency = 1
 				info.BorderSizePixel = 0
 				local displayName = result.DisplayName or result.Name
-				if hasUniqueTrait(result.Traits) then
-					displayName = displayName .. " +"
+				info.Text = string.format("%s\n%s", displayName, result.Rarity)
+				if result.Odds then
+					info.Text ..= string.format("  •  1 in %s", commaNumber(math.floor(result.Odds + 0.5)))
 				end
-				info.Text = string.format("%s\n[%s]", displayName, result.Rarity)
-				info.TextColor3 = Color3.fromRGB(241, 245, 249)
-				info.TextStrokeTransparency = 0.9
+				local special = specialTrait(result.Traits)
+				if special then
+					info.Text ..= string.format("\n%s: %s", special.Name, special.Text)
+				end
+				info.TextColor3 = special and special.Color or rarityColor(result.Rarity)
 				info.TextScaled = false
-				info.TextSize = 11
+				info.TextSize = 18
 				info.TextWrapped = true
 				info.LineHeight = 0.95
-				info.Font = Enum.Font.Gotham
+				info.Font = Enum.Font.GothamBold
 				info.Parent = infoGui
 				local padding = Instance.new("UIPadding")
 				padding.PaddingLeft = UDim.new(0, 8)
@@ -826,8 +811,8 @@ local function registerLot(lot)
 				corner.CornerRadius = UDim.new(0, 10)
 				corner.Parent = info
 				local stroke = Instance.new("UIStroke")
-				stroke.Color = rarityColor(result.Rarity)
-				stroke.Thickness = 1
+				stroke.Color = Color3.fromRGB(10, 14, 26)
+				stroke.Thickness = 2
 				stroke.Parent = info
 
 				local buy = Instance.new("ProximityPrompt")
@@ -894,6 +879,7 @@ local function registerLot(lot)
 		if response and response.Ok and response.Results then
 			station.NextRollAt = os.clock() + REROLL_COOLDOWN
 			createFloatingResults(player, response.Results, token)
+			RollResult:FireClient(player, response.Results)
 			announceState(player)
 
 			local cooldownEndsAt = station.NextRollAt

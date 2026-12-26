@@ -108,40 +108,70 @@ Config.Stones = {
 Config.PebbleStones = Config.Stones
 
 Config.Platforms = {
-	{ Id = "Platform1", Name = "Roll Platform 1", Description = "Starting Common + Rare pool", UnlockCost = 0, RequiredLevel = 1, MaxRarity = "Rare" },
-	{ Id = "Platform2", Name = "Roll Platform 2", Description = "Additional independent result", UnlockCost = 2500, RequiredLevel = 1, MaxRarity = "Rare" },
-	{ Id = "Platform3", Name = "Roll Platform 3", Description = "Additional independent result", UnlockCost = 100000, RequiredLevel = 1, MaxRarity = "Rare" },
-	{ Id = "Platform4", Name = "Roll Platform 4", Description = "Additional independent result", UnlockCost = 10000000, RequiredLevel = 1, MaxRarity = "Rare" },
-	{ Id = "Platform5", Name = "Roll Platform 5", Description = "Additional independent result", UnlockCost = 2000000000, RequiredLevel = 1, MaxRarity = "Rare" },
-	{ Id = "Platform6", Name = "Roll Platform 6", Description = "Additional independent result", UnlockCost = 1000000000000, RequiredLevel = 1, MaxRarity = "Rare" },
+	{ Id = "Platform1", Name = "Roll Platform 1", Description = "Rolls from all 66 stones", UnlockCost = 0, RequiredLevel = 1, MaxRarity = "Aetherbound" },
+	{ Id = "Platform2", Name = "Roll Platform 2", Description = "Additional independent result", UnlockCost = 2500, RequiredLevel = 1, MaxRarity = "Aetherbound" },
+	{ Id = "Platform3", Name = "Roll Platform 3", Description = "Additional independent result", UnlockCost = 100000, RequiredLevel = 1, MaxRarity = "Aetherbound" },
+	{ Id = "Platform4", Name = "Roll Platform 4", Description = "Additional independent result", UnlockCost = 10000000, RequiredLevel = 1, MaxRarity = "Aetherbound" },
+	{ Id = "Platform5", Name = "Roll Platform 5", Description = "Additional independent result", UnlockCost = 2000000000, RequiredLevel = 1, MaxRarity = "Aetherbound" },
+	{ Id = "Platform6", Name = "Roll Platform 6", Description = "Additional independent result", UnlockCost = 1000000000000, RequiredLevel = 1, MaxRarity = "Aetherbound" },
 }
 
-Config.TraitOrder = { "Profit", "Luck", "ProductionSpeed", "Yield", "MutationChance", "TraitCopyChance" }
+Config.MaxLuck = 150 -- percent, after every bonus; beyond this only the rarest stones would roll
+
+-- How often a rolled stone has traits. Rarity plays no part: a Common can have
+-- the best traits and an Aetherbound none. Chances grow with (Luck ratio ^ Power).
+Config.TraitRolls = {
+	Any = { Chance = 0.35, Power = 1.5, Max = 0.85 }, -- at least one normal trait
+	Second = { Chance = 0.2, Power = 2, Max = 0.6 }, -- another one, given the first
+	Third = { Chance = 0.12, Power = 2, Max = 0.5 }, -- and a third, given the second
+	Special = { Chance = 0.015, Power = 2.5, Max = 0.2 }, -- a special trait, rolled separately
+}
+-- TraitCopyChance exists below but does nothing yet, so it is not rolled.
+Config.TraitOrder = { "Profit", "Luck", "ProductionSpeed", "Yield", "MutationChance" }
 Config.Traits = {
-	Profit = { Name = "Profit", Assignment = "Refinery", Suffix = "% Profit", Values = { 5, 8, 12, 18, 28, 45 } },
-	Luck = { Name = "Luck", Assignment = "Global", Suffix = "x Luck", Values = { 1.10, 1.25, 1.50, 2.00, 3.00, 5.00 } },
-	ProductionSpeed = { Name = "Production Speed", Assignment = "Extractor", Suffix = "% Speed", Values = { 5, 8, 12, 18, 28, 45 } },
-	Yield = { Name = "Ore Yield", Assignment = "Extractor", Suffix = "% Yield", Values = { 5, 8, 12, 18, 28, 45 } },
-	MutationChance = { Name = "Gold Mutation Chance", Assignment = "Extractor", Suffix = "% Gold Chance", Values = { 5, 8, 12, 18, 28, 45 } },
-	TraitCopyChance = { Name = "Trait-Copy Chance", Assignment = "Global", Suffix = "% Copy Chance", Values = { 3, 5, 8, 12, 18, 30 } },
+	Profit = { Name = "Profit", Assignment = "Refinery", Suffix = "% Profit", Values = { 5, 8, 12, 18 } },
+	Luck = { Name = "Luck", Assignment = "Global", Suffix = "x Luck", Values = { 1.10, 1.25, 1.50, 2.00 } },
+	ProductionSpeed = { Name = "Production Speed", Assignment = "Extractor", Suffix = "% Speed", Values = { 5, 8, 12, 18 } },
+	Yield = { Name = "Ore Yield", Assignment = "Extractor", Suffix = "% Yield", Values = { 5, 8, 12, 18 } },
+	MutationChance = { Name = "Gold Mutation Chance", Assignment = "Extractor", Suffix = "% Gold Chance", Values = { 5, 8, 12, 18 } },
+	TraitCopyChance = { Name = "Trait-Copy Chance", Assignment = "Global", Suffix = "% Copy Chance", Values = { 3, 5, 8, 12 } },
 }
 Config.TraitClasses = {
 	{ Name = "Basic", Weight = 45, PriceFactor = 1.5 },
 	{ Name = "Standard", Weight = 27, PriceFactor = 2 },
 	{ Name = "Good", Weight = 15, PriceFactor = 3 },
 	{ Name = "Exceptional", Weight = 8, PriceFactor = 5 },
-	{ Name = "Unique", Weight = 4, PriceFactor = 8, IsUnique = true },
-	{ Name = "Godlike", Weight = 1, PriceFactor = 15 },
 }
+-- Named traits with big effects. They work in any slot for the whole factory,
+-- and two stones with the same one count once.
+Config.SpecialClasses = {
+	Unique = { Weight = 10, PriceFactor = 8 },
+	Godlike = { Weight = 1, PriceFactor = 15 },
+}
+Config.SpecialTraits = {
+	{ Id = "FortunesFavor", Name = "Fortune's Favor", Class = "Unique", Text = "+100% Luck", Effects = { LuckMultiplier = 2 }, Color = Color3.fromRGB(110, 255, 130) },
+	{ Id = "MidasTouch", Name = "Midas Touch", Class = "Unique", Text = "x3 Value", Effects = { ValueMultiplier = 3 }, Color = Color3.fromRGB(255, 211, 70) },
+	{ Id = "TwinVein", Name = "Twin Vein", Class = "Unique", Text = "x2 Stones", Effects = { StoneMultiplier = 2 }, Color = Color3.fromRGB(120, 200, 255) },
+	{ Id = "Overdrive", Name = "Overdrive", Class = "Unique", Text = "x2 Speed", Effects = { SpeedMultiplier = 2 }, Color = Color3.fromRGB(255, 130, 80) },
+	{ Id = "GoldenHeart", Name = "Golden Heart", Class = "Unique", Text = "+40% Gold Chance", Effects = { MutationChance = 40 }, Color = Color3.fromRGB(255, 180, 60) },
+	{ Id = "EchoForge", Name = "Echo Forge", Class = "Unique", Text = "x2 Refined Stones", Effects = { RefineMultiplier = 2 }, Color = Color3.fromRGB(200, 140, 255) },
+	{ Id = "LuckyStrike", Name = "Lucky Strike", Class = "Unique", Text = "10% to sell for x10", Effects = { JackpotChance = 10 }, Color = Color3.fromRGB(255, 120, 200) },
+	{ Id = "Starblessed", Name = "Starblessed", Class = "Godlike", Text = "+300% Luck", Effects = { LuckMultiplier = 4 }, Color = Color3.fromRGB(150, 255, 235) },
+	{ Id = "DragonsHoard", Name = "Dragon's Hoard", Class = "Godlike", Text = "x8 Value", Effects = { ValueMultiplier = 8 }, Color = Color3.fromRGB(255, 90, 70) },
+	{ Id = "Motherlode", Name = "Motherlode", Class = "Godlike", Text = "x5 Stones", Effects = { StoneMultiplier = 5 }, Color = Color3.fromRGB(90, 170, 255) },
+	{ Id = "PhilosophersStone", Name = "Philosopher's Stone", Class = "Godlike", Text = "Every stone is gold", Effects = { MutationChance = 100 }, Color = Color3.fromRGB(255, 225, 110) },
+	{ Id = "Worldforged", Name = "Worldforged", Class = "Godlike", Text = "x2 Everything", Effects = { LuckMultiplier = 2, ValueMultiplier = 2, StoneMultiplier = 2, SpeedMultiplier = 2 }, Color = Color3.fromRGB(255, 255, 255) },
+}
+Config.JackpotMultiplier = 10
 Config.Mutations = {
 	{ Name = "None", Weight = 84, PriceFactor = 1, EffectFactor = 1 },
 	{ Name = "Polished", Weight = 8, PriceFactor = 1.5, EffectFactor = 1.10 },
-	{ Name = "Steam-Charged", Weight = 4.5, PriceFactor = 2, EffectFactor = 1.20 },
-	{ Name = "Gold", Weight = 2.5, PriceFactor = 4, EffectFactor = 1.50 },
-	{ Name = "Arcane", Weight = 0.6, PriceFactor = 7, EffectFactor = 1.85 },
-	{ Name = "Clockwork", Weight = 0.25, PriceFactor = 12, EffectFactor = 2.25 },
-	{ Name = "Runeforged", Weight = 0.1, PriceFactor = 20, EffectFactor = 3 },
-	{ Name = "Aetherbound", Weight = 0.05, PriceFactor = 35, EffectFactor = 4 },
+	{ Name = "Steam-Charged", Weight = 4.5, PriceFactor = 2, EffectFactor = 1.20, Color = Color3.fromRGB(100, 220, 255) },
+	{ Name = "Gold", Weight = 2.5, PriceFactor = 4, EffectFactor = 1.50, Color = Color3.fromRGB(255, 194, 45) },
+	{ Name = "Arcane", Weight = 0.6, PriceFactor = 7, EffectFactor = 1.85, Color = Color3.fromRGB(155, 75, 255) },
+	{ Name = "Clockwork", Weight = 0.25, PriceFactor = 12, EffectFactor = 2.25, Color = Color3.fromRGB(205, 125, 45) },
+	{ Name = "Runeforged", Weight = 0.1, PriceFactor = 20, EffectFactor = 3, Color = Color3.fromRGB(255, 65, 35) },
+	{ Name = "Aetherbound", Weight = 0.05, PriceFactor = 35, EffectFactor = 4, Color = Color3.fromRGB(120, 235, 255) },
 }
 
 Config.MaterialStones = {
@@ -152,17 +182,26 @@ Config.Extractor = {
 	Interval = 10,
 	MinInterval = 3,
 	StonesPerCycle = 1,
-	ConveyorCapacity = 6,
-	BeltTravelSeconds = 2.2,
+	ConveyorCapacity = 18,
+	BeltTravelSeconds = 3, -- chute, belt and drop, as shown by FactoryVisuals
 }
 Config.RefineryQueue = {
 	SecondsPerStone = 2,
 	MaxQueue = 24,
 	OutputCapacity = 24,
+	BeltTravelSeconds = 3.85,
 }
+-- Studs per second. Stones and belt slats both use these, so they move together.
+Config.BeltSpeed = { Raw = 4.2, Refined = 8.1 }
 Config.FactoryUpgrade = {
 	BaseCost = 100,
 	ProductionMultiplier = 0.25,
+}
+Config.LuckUpgrade = {
+	BaseCost = 500,
+	CostMultiplier = 3,
+	LuckPerLevel = 5, -- added to the player's base Luck, in percent
+	MaxLevel = 10,
 }
 -- Legacy display values retained for the existing UI modules.
 Config.Machines = {
@@ -174,6 +213,14 @@ local rarityByName = {}
 for _, rarity in ipairs(Config.Rarities) do
 	rarityByName[rarity.Name] = rarity
 end
+local mutationByName = {}
+for _, mutation in ipairs(Config.Mutations) do
+	mutationByName[mutation.Name] = mutation
+end
+local specialById = {}
+for _, special in ipairs(Config.SpecialTraits) do
+	specialById[special.Id] = special
+end
 local stoneById = {}
 for _, stone in ipairs(Config.Stones) do
 	stoneById[stone.Id] = stone
@@ -183,8 +230,96 @@ function Config.GetRarity(name)
 	return rarityByName[name] or Config.Rarities[1]
 end
 
+-- Price of the next Luck level, or nil at the maximum.
+function Config.GetLuckUpgradeCost(level)
+	local upgrade = Config.LuckUpgrade
+	if level >= upgrade.MaxLevel then
+		return nil
+	end
+	return upgrade.BaseCost * upgrade.CostMultiplier ^ level
+end
+
+function Config.GetMutation(name)
+	return mutationByName[name] or Config.Mutations[1]
+end
+
 function Config.GetStone(id)
 	return stoneById[id]
+end
+
+-- The definition of a special trait, or nil for a normal one.
+function Config.GetSpecialTrait(id)
+	return specialById[id]
+end
+
+function Config.NewTraitTotals()
+	return {
+		Profit = 0, ProductionSpeed = 0, Yield = 0, MutationChance = 0, JackpotChance = 0,
+		LuckMultiplier = 1, ValueMultiplier = 1, StoneMultiplier = 1, SpeedMultiplier = 1, RefineMultiplier = 1,
+		Specials = {},
+	}
+end
+
+-- Adds an equipped stone's traits. With a machine, only what works there: the
+-- traits of stones assigned to it, plus Luck and special traits from any slot.
+function Config.AddStoneTraits(totals, stone, machine)
+	for _, trait in ipairs(stone.Traits or {}) do
+		local special = specialById[trait.Name]
+		if special then
+			if not totals.Specials[special.Id] then
+				totals.Specials[special.Id] = true
+				for key, value in pairs(special.Effects) do
+					if string.find(key, "Multiplier$") then
+						totals[key] *= value
+					else
+						totals[key] += value
+					end
+				end
+			end
+		elseif not machine or trait.Assignment == "Global" or stone.Assignment == machine then
+			if trait.Name == "Luck" then
+				totals.LuckMultiplier *= math.max(1, trait.Value or 1)
+			elseif totals[trait.Name] then
+				totals[trait.Name] += trait.Value or 0
+			end
+		end
+	end
+end
+
+-- Extractor output for a factory level and its summed trait percentages.
+-- Used by the server to produce stones and by the inspection UI to show them.
+function Config.GetExtractorStats(level, totals)
+	local levelMultiplier = 1 + math.max(0, level - 1) * Config.FactoryUpgrade.ProductionMultiplier
+	local interval = math.max(
+		Config.Extractor.MinInterval,
+		Config.Extractor.Interval / levelMultiplier / (1 + totals.ProductionSpeed / 100) / totals.SpeedMultiplier
+	)
+	local stonesPerCycle = math.max(1, Config.Extractor.StonesPerCycle * (1 + totals.Yield / 100) * totals.StoneMultiplier)
+	local goldChance = math.clamp(totals.MutationChance, 0, 100)
+	local basic, gold = Config.MaterialStones.Basic.Value, Config.MaterialStones.Gold.Value
+	return {
+		Interval = interval,
+		StonesPerCycle = stonesPerCycle,
+		GoldChance = goldChance,
+		-- Base stone value, before Refinery profit and sale bonuses.
+		ValuePerMinute = 60 / interval * stonesPerCycle * (basic + (gold - basic) * goldChance / 100),
+	}
+end
+
+-- Refinery speed and sale prices, shared the same way.
+function Config.GetRefineryStats(level, totals)
+	local levelMultiplier = 1 + math.max(0, level - 1) * Config.FactoryUpgrade.ProductionMultiplier
+	local saleMultiplier = (1 + totals.Profit / 100) * levelMultiplier * totals.ValueMultiplier
+	local function salePrice(id)
+		return math.floor(Config.MaterialStones[id].Value * saleMultiplier + 0.5)
+	end
+	return {
+		SecondsPerStone = Config.RefineryQueue.SecondsPerStone / levelMultiplier / (1 + totals.ProductionSpeed / 100) / totals.SpeedMultiplier,
+		StonesPerStone = totals.RefineMultiplier,
+		JackpotChance = totals.JackpotChance,
+		BasicPrice = salePrice("Basic"),
+		GoldPrice = salePrice("Gold"),
+	}
 end
 
 function Config.GetMaterialStone(id)

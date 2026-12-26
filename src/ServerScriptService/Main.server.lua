@@ -1,5 +1,6 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
 
 local Services = script.Parent.Services
 local PlayerDataService = require(Services.PlayerDataService)
@@ -8,6 +9,7 @@ local MachineService = require(Services.MachineService)
 local ProgressionService = require(Services.ProgressionService)
 local LotService = require(Services.LotService)
 local MaterialService = require(Services.MaterialService)
+local StoneModelBuilder = require(Services.StoneModelBuilder)
 
 local remotes = ReplicatedStorage:FindFirstChild("StoneboundRemotes") or Instance.new("Folder")
 remotes.Name = "StoneboundRemotes"
@@ -35,10 +37,23 @@ local Purchase = remoteFunction("Purchase")
 local Skip = remoteFunction("Skip")
 local Equip = remoteFunction("Equip")
 local Upgrade = remoteFunction("Upgrade")
+local UpgradeLuck = remoteFunction("UpgradeLuck")
 local UnlockPlatform = remoteFunction("UnlockPlatform")
 local GetState = remoteFunction("GetState")
 local StateUpdated = remoteEvent("StateUpdated")
+local InspectMachine = remoteEvent("InspectMachine")
 remoteEvent("RollResult")
+
+-- Build models for stones without one, then copy them all to clients so the
+-- UI can show them.
+local serverModels = ServerStorage:FindFirstChild("Models")
+local stoneModels = serverModels and serverModels:FindFirstChild("Stones")
+if stoneModels then
+	StoneModelBuilder.FillMissing(stoneModels)
+	local copy = stoneModels:Clone()
+	copy.Name = "StoneModels"
+	copy.Parent = ReplicatedStorage
+end
 
 local function broadcast(player)
 	if player and player.Parent then
@@ -55,7 +70,9 @@ RollingService.Init(PlayerDataService)
 ProgressionService.Init(PlayerDataService)
 LotService.Init()
 MachineService.Init(PlayerDataService, broadcast, LotService)
-MaterialService.Init(PlayerDataService, broadcast)
+MaterialService.Init(PlayerDataService, broadcast, function(player, machine, pad)
+	InspectMachine:FireClient(player, machine, pad)
+end)
 MaterialService.Start()
 
 local function moveCharacterToLot(player, character)
@@ -131,6 +148,12 @@ end
 
 Upgrade.OnServerInvoke = function(player)
 	local response = ProgressionService.UpgradeFactory(player)
+	broadcast(player)
+	return response
+end
+
+UpgradeLuck.OnServerInvoke = function(player)
+	local response = ProgressionService.UpgradeLuck(player)
 	broadcast(player)
 	return response
 end

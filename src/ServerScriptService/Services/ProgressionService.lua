@@ -84,4 +84,25 @@ function ProgressionService.UpgradeFactory(player)
 	}
 end
 
+function ProgressionService.UpgradeLuck(player)
+	local profile = PlayerDataService.Get(player)
+	if not profile then
+		return { Ok = false, Message = "Player data is not ready." }
+	end
+	-- Same reason as UpgradeFactory: the starting Credits must buy the stone.
+	if not profile.StarterStonePurchased then
+		return { Ok = false, Message = "Pull the lever and buy your Cobble Stone first." }
+	end
+	local cost = Config.GetLuckUpgradeCost(profile.LuckLevel)
+	if not cost then
+		return { Ok = false, Message = "Your Luck is already at the maximum level." }
+	end
+	if not PlayerDataService.TrySpendCredits(player, cost) then
+		return { Ok = false, Message = string.format("Need %d Credits to upgrade Luck.", cost) }
+	end
+	profile.LuckLevel += 1
+	profile.BaseLuck += Config.LuckUpgrade.LuckPerLevel
+	return { Ok = true, Message = string.format("Luck upgraded to %d%%. Rare stones appear more often.", profile.BaseLuck) }
+end
+
 return ProgressionService

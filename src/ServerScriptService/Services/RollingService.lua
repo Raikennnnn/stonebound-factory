@@ -11,6 +11,7 @@ function RollingService.Init(dataService)
 	PlayerDataService = dataService
 end
 
+-- Returns the chosen entry and the exact chance it had.
 local function weightedChoice(entries, getWeight)
 	local total = 0
 	for index, entry in ipairs(entries) do
@@ -18,17 +19,18 @@ local function weightedChoice(entries, getWeight)
 		total += weight
 	end
 	if total <= 0 then
-		return entries[1]
+		return entries[1], 1
 	end
 	local roll = rng:NextNumber(0, total)
 	local cursor = 0
 	for index, entry in ipairs(entries) do
-		cursor += math.max(0, getWeight(entry, index) or 0)
-		if roll <= cursor then
-			return entry
+		local weight = math.max(0, getWeight(entry, index) or 0)
+		cursor += weight
+		if weight > 0 and roll <= cursor then
+			return entry, weight / total
 		end
 	end
-	return entries[#entries]
+	return entries[#entries], math.max(0, getWeight(entries[#entries], #entries) or 0) / total
 end
 
 local function luckRatio(luck)
@@ -64,17 +66,43 @@ local function chooseTraitClass(luck)
 	end)
 end
 
+local function happens(rule, luck)
+	return rng:NextNumber() < math.min(rule.Max, rule.Chance * luckRatio(luck) ^ rule.Power)
+end
+
 local function chooseTraitCount(luck)
-	local ratio = luckRatio(luck)
-	local threeChance = math.clamp(0.02 * ratio ^ 4, 0.02, 0.20)
-	local twoChance = math.clamp(0.15 * ratio ^ 2, 0.15, 0.55)
-	local roll = rng:NextNumber()
-	if roll < threeChance then
-		return 3
-	elseif roll < threeChance + twoChance then
+	local rules = Config.TraitRolls
+	if not happens(rules.Any, luck) then
+		return 0
+	elseif not happens(rules.Second, luck) then
+		return 1
+	elseif not happens(rules.Third, luck) then
 		return 2
 	end
-	return 1
+	return 3
+end
+
+-- A special trait and the exact chance of getting it, or nil.
+local function rollSpecialTrait(luck)
+	local rule = Config.TraitRolls.Special
+	local ratio = luckRatio(luck)
+	local chance = math.min(rule.Max, rule.Chance * ratio ^ rule.Power)
+	if rng:NextNumber() >= chance then
+		return nil
+	end
+	local special, share = weightedChoice(Config.SpecialTraits, function(entry)
+		return Config.SpecialClasses[entry.Class].Weight * (entry.Class == "Godlike" and ratio ^ 2 or 1)
+	end)
+	return {
+		Name = special.Id,
+		DisplayName = special.Name,
+		Value = 1,
+		Text = special.Text,
+		Class = special.Class,
+		PriceFactor = Config.SpecialClasses[special.Class].PriceFactor,
+		Assignment = "Global",
+		IsUnique = true,
+	}, chance * share
 end
 
 local function formatTraitValue(traitId, value)
@@ -104,7 +132,7 @@ local function makeTrait(traitId, class, mutation)
 		Class = class.Name,
 		PriceFactor = class.PriceFactor,
 		Assignment = definition.Assignment,
-		IsUnique = class.IsUnique == true,
+		IsUnique = false,
 	}
 end
 
@@ -194,11 +222,16 @@ end
 local function randomResult(player, platformNumber)
 	local luck = PlayerDataService.GetPlayerLuck(player)
 	local platform = Config.GetPlatform(platformNumber) or Config.Platforms[1]
-	local base = chooseStone(luck, platform)
-	local mutation = chooseMutation(luck)
+	local base, stoneChance = chooseStone(luck, platform)
+	local mutation, mutationChance = chooseMutation(luck)
 	local traits = {}
+	local special, specialChance = rollSpecialTrait(luck)
+	if special then
+		table.insert(traits, special)
+	end
 	local available = table.clone(Config.TraitOrder)
-	for _ = 1, chooseTraitCount(luck) do
+	-- Three trait rows fit everywhere, so a special trait takes one of them.
+	for _ = 1, math.min(chooseTraitCount(luck), 3 - #traits) do
 		local pickIndex = rng:NextInteger(1, #available)
 		local traitId = table.remove(available, pickIndex)
 		local class = chooseTraitClass(luck)
@@ -217,6 +250,9 @@ local function randomResult(player, platformNumber)
 		Price = calculatePrice(base.BasePrice, mutation, traits),
 		PreferredAssignment = preferredAssignment(traits),
 		PlatformNumber = platformNumber,
+		-- "1 in N" for this stone, mutation and special trait, at the luck it was
+		-- rolled with. Normal traits are not counted.
+		Odds = 1 / math.max(stoneChance * mutationChance * (specialChance or 1), 1e-15),
 		IsTutorial = false,
 	}
 end
@@ -243,6 +279,9 @@ function RollingService.RollAll(player)
 		else
 			result = randomResult(player, platformNumber)
 		end
+		-- True once per stone, so the client can animate a first roll.
+		result.IsNew = not profile.RolledStones[result.Id]
+		profile.RolledStones[result.Id] = true
 		pending[player][platformNumber] = result
 		table.insert(results, result)
 	end
@@ -285,6 +324,7 @@ function RollingService.Purchase(player, platformNumber)
 		table.insert(purchased.Traits, table.clone(trait))
 	end
 	purchased.IsTutorial = nil
+	purchased.IsNew = nil
 	purchased.PlatformNumber = nil
 	purchased = PlayerDataService.AddStone(player, purchased)
 	pending[player][platformNumber] = nil

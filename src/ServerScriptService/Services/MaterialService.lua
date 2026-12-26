@@ -1,16 +1,18 @@
 -- Server-authoritative physical Material Stone pipeline.
 -- Extractor -> conveyor pile -> raw pickup -> refinery -> refined pickup -> selling booth.
+-- This only tracks which stones exist and where. The FactoryVisuals script on
+-- each client draws them from the attributes published in updateCounts.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local TweenService = game:GetService("TweenService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local MaterialService = {}
 
 local PlayerDataService
 local onStateChanged
+local onInspect
 local states = {}
 
 local function ownedPlayerFromHit(hit)
@@ -30,6 +32,33 @@ local function countIds(ids)
 	return basic, gold
 end
 
+-- { "Basic", "Gold" } -> "BG"
+local function letters(ids)
+	local result = {}
+	for index, id in ipairs(ids) do
+		result[index] = id == "Gold" and "G" or "B"
+	end
+	return table.concat(result)
+end
+
+local function pileLetters(pile)
+	local ids = {}
+	for index, entry in ipairs(pile) do
+		ids[index] = entry.Id
+	end
+	return letters(ids)
+end
+
+-- Stones still on the belt cannot be picked up yet.
+local function readyCount(pile)
+	local now = os.clock()
+	local count = 0
+	while pile[count + 1] and pile[count + 1].ReadyAt <= now do
+		count += 1
+	end
+	return count
+end
+
 local function updateCounts(player, state, shouldBroadcast)
 	local carriedBasic, carriedGold = countIds(state.CarriedIds)
 	PlayerDataService.SetMaterialCounts(
@@ -41,64 +70,32 @@ local function updateCounts(player, state, shouldBroadcast)
 		#state.CarriedRefinedIds
 	)
 	if state.LotModel and state.LotModel.Parent then
-		state.LotModel:SetAttribute("ConveyorPile", #state.Pile)
-		state.LotModel:SetAttribute("RawCarried", #state.CarriedIds)
 		state.LotModel:SetAttribute("RefineryQueue", #state.Queue)
-		state.LotModel:SetAttribute("RefinedReady", #state.Refined)
-		state.LotModel:SetAttribute("RefinedCarried", #state.CarriedRefinedIds)
+		-- The number of the first stone tells clients which ones were taken.
+		state.LotModel:SetAttribute("PileStones", state.PileFirst .. ":" .. pileLetters(state.Pile))
+		state.LotModel:SetAttribute("RefinedStones", state.RefinedFirst .. ":" .. pileLetters(state.Refined))
 	end
+	player:SetAttribute("CarriedRaw", letters(state.CarriedIds))
+	player:SetAttribute("CarriedRefined", letters(state.CarriedRefinedIds))
 	if shouldBroadcast and onStateChanged then
 		onStateChanged(player)
 	end
 end
 
-local function extractorTotals(player)
-	return PlayerDataService.GetMachineTraitTotals(player, "Extractor")
-end
-
-local function refineryTotals(player)
-	return PlayerDataService.GetMachineTraitTotals(player, "Refinery")
-end
-
-local function extractorInterval(player)
-	local totals = extractorTotals(player)
+local function extractorStats(player)
 	local profile = PlayerDataService.Get(player)
-	local levelMult = 1 + math.max(0, ((profile and profile.FactoryLevel) or 1) - 1) * Config.FactoryUpgrade.ProductionMultiplier
-	local interval = Config.Extractor.Interval / math.max(1, levelMult) / (1 + totals.ProductionSpeed / 100)
-	return math.max(Config.Extractor.MinInterval, interval)
+	return Config.GetExtractorStats(
+		(profile and profile.FactoryLevel) or 1,
+		PlayerDataService.GetMachineTraitTotals(player, "Extractor")
+	)
 end
 
-local function slotOffset(index, columns, spacing)
-	local col = (index - 1) % columns
-	local row = math.floor((index - 1) / columns)
-	return Vector3.new((col - (columns - 1) / 2) * spacing, 0, row * spacing)
-end
-
-local function makeStonePart(definition, cframe, refined)
-	local stone = Instance.new("Part")
-	stone.Name = refined and "RefinedStone" or "MaterialStone"
-	stone.Shape = refined and Enum.PartType.Cylinder or Enum.PartType.Ball
-	stone.Size = refined and Vector3.new(0.55, 1.05, 1.05) or Vector3.new(1.05, 1.05, 1.05)
-	stone.Color = definition.Color
-	stone.Material = refined and Enum.Material.Metal or definition.Material
-	stone.Reflectance = refined and 0.18 or 0
-	stone.Anchored = true
-	stone.CanCollide = false
-	stone.CanTouch = false
-	stone.CanQuery = false
-	stone.TopSurface = Enum.SurfaceType.Smooth
-	stone.BottomSurface = Enum.SurfaceType.Smooth
-	stone.CFrame = cframe
-	stone:SetAttribute("StoneId", definition.Id)
-	stone:SetAttribute("Refined", refined == true)
-	if definition.Id == "Gold" then
-		local light = Instance.new("PointLight")
-		light.Color = definition.Color
-		light.Range = refined and 8 or 6
-		light.Brightness = refined and 1.8 or 1.2
-		light.Parent = stone
-	end
-	return stone
+local function refineryStats(player)
+	local profile = PlayerDataService.Get(player)
+	return Config.GetRefineryStats(
+		(profile and profile.FactoryLevel) or 1,
+		PlayerDataService.GetMachineTraitTotals(player, "Refinery")
+	)
 end
 
 local function makeLabel(adornee, name, text, color, offset)
@@ -107,7 +104,7 @@ local function makeLabel(adornee, name, text, color, offset)
 	local gui = Instance.new("BillboardGui")
 	gui.Name = name
 	gui.Adornee = adornee
-	gui.Size = UDim2.fromOffset(170, 36)
+	gui.Size = UDim2.fromOffset(240, 44)
 	gui.StudsOffsetWorldSpace = offset or Vector3.new(0, 2.5, 0)
 	gui.AlwaysOnTop = true
 	gui.MaxDistance = 100
@@ -120,20 +117,20 @@ local function makeLabel(adornee, name, text, color, offset)
 	label.Text = text
 	label.TextColor3 = color
 	label.TextScaled = false
-	label.TextSize = 11
+	label.TextSize = 16
 	local textConstraint = Instance.new("UITextSizeConstraint")
 	textConstraint.MinTextSize = 8
-	textConstraint.MaxTextSize = 16
+	textConstraint.MaxTextSize = 20
 	textConstraint.Parent = label
 	label.TextWrapped = true
-	label.Font = Enum.Font.Gotham
+	label.Font = Enum.Font.GothamBold
 	label.Parent = gui
 	local corner = Instance.new("UICorner")
 	corner.CornerRadius = UDim.new(0, 9)
 	corner.Parent = label
 	local stroke = Instance.new("UIStroke")
-	stroke.Color = color
-	stroke.Thickness = 1
+	stroke.Color = Color3.fromRGB(10, 14, 26)
+	stroke.Thickness = 2
 	stroke.Parent = label
 	return gui
 end
@@ -243,7 +240,7 @@ local function refreshTutorialMarker(player, state)
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "TutorialMarker"
 	gui.Adornee = target
-	gui.Size = UDim2.fromOffset(220, 58)
+	gui.Size = UDim2.fromOffset(320, 70)
 	gui.StudsOffsetWorldSpace = Vector3.new(0, 4.3, 0)
 	gui.AlwaysOnTop = true
 	gui.MaxDistance = 140
@@ -256,53 +253,43 @@ local function refreshTutorialMarker(player, state)
 	label.Text = "▼\n" .. (TUTORIAL_TEXT[stage] or "FOLLOW THE FACTORY LOOP")
 	label.TextColor3 = Color3.fromRGB(255, 220, 70)
 	label.TextScaled = false
-	label.TextSize = 10
+	label.TextSize = 20
 	local textConstraint = Instance.new("UITextSizeConstraint")
 	textConstraint.MinTextSize = 8
-	textConstraint.MaxTextSize = 16
+	textConstraint.MaxTextSize = 20
 	textConstraint.Parent = label
 	label.TextWrapped = true
-	label.Font = Enum.Font.Gotham
+	label.Font = Enum.Font.GothamBold
 	label.Parent = gui
 	local corner = Instance.new("UICorner")
 	corner.CornerRadius = UDim.new(0, 10)
 	corner.Parent = label
 	local stroke = Instance.new("UIStroke")
-	stroke.Color = Color3.fromRGB(255, 170, 35)
-	stroke.Thickness = 1
+	stroke.Color = Color3.fromRGB(10, 14, 26)
+	stroke.Thickness = 2.5
 	stroke.Parent = label
 	state.TutorialMarker = gui
 end
 
-local function emitRawStone(state, definition)
-	local index = #state.Pile + 1
-	local target = state.OutputCFrame * CFrame.new(slotOffset(index, 3, 1.15))
-	local stone = makeStonePart(definition, state.InputCFrame, false)
-	stone.Parent = state.RawFolder
-	table.insert(state.Pile, { Id = definition.Id, Part = stone })
-	local travel = TweenService:Create(
-		stone,
-		TweenInfo.new(Config.Extractor.BeltTravelSeconds, Enum.EasingStyle.Linear),
-		{ CFrame = target * CFrame.Angles(math.rad(360), math.rad(180), 0) }
-	)
-	travel:Play()
+local function emitRawStone(state, id)
+	table.insert(state.Pile, { Id = id, ReadyAt = os.clock() + Config.Extractor.BeltTravelSeconds })
+end
+
+-- The Extractor stands idle before the starter stone and when its bin is full.
+local function canProduce(player, state)
+	local profile = PlayerDataService.Get(player)
+	return profile ~= nil
+		and (profile.TutorialComplete or profile.StarterStoneEquipped)
+		and #state.Pile < Config.Extractor.ConveyorCapacity
 end
 
 local function produce(player, state)
+	if not canProduce(player, state) then return false end
 	local profile = PlayerDataService.Get(player)
-	if not profile then return false end
-	if not profile.TutorialComplete and not profile.StarterStoneEquipped then
-		return false
-	end
-	if #state.Pile >= Config.Extractor.ConveyorCapacity then
-		return false
-	end
 
-	local totals = extractorTotals(player)
-	local amount = Config.Extractor.StonesPerCycle * (1 + totals.Yield / 100)
-	local count = math.floor(amount)
-	if math.random() < amount - count then count += 1 end
-	count = math.max(1, count)
+	local stats = extractorStats(player)
+	local count = math.floor(stats.StonesPerCycle)
+	if math.random() < stats.StonesPerCycle - count then count += 1 end
 
 	local produced = false
 	for _ = 1, count do
@@ -312,10 +299,10 @@ local function produce(player, state)
 			stoneId = "Gold"
 			state.ForceNextMutation = false
 			profile.TutorialGoldProduced = true
-		elseif totals.MutationChance > 0 and math.random() * 100 < totals.MutationChance then
+		elseif math.random() * 100 < stats.GoldChance then
 			stoneId = "Gold"
 		end
-		emitRawStone(state, Config.GetMaterialStone(stoneId))
+		emitRawStone(state, stoneId)
 		produced = true
 	end
 	if produced then
@@ -330,17 +317,17 @@ end
 
 function MaterialService.Collect(player)
 	local state = states[player]
-	if not state or #state.Pile == 0 then
+	local collected = state and readyCount(state.Pile) or 0
+	if collected == 0 then
 		return false, 0
 	end
 	local collectedGold = false
-	local collected = #state.Pile
-	for _, entry in ipairs(state.Pile) do
+	for _ = 1, collected do
+		local entry = table.remove(state.Pile, 1)
 		table.insert(state.CarriedIds, entry.Id)
 		collectedGold = collectedGold or entry.Id == "Gold"
-		if entry.Part then entry.Part:Destroy() end
 	end
-	state.Pile = {}
+	state.PileFirst += collected
 	local profile = PlayerDataService.Get(player)
 	if profile and (collectedGold or (profile.TutorialStage or 1) >= 5) then
 		PlayerDataService.SetTutorialStage(player, 7)
@@ -369,12 +356,7 @@ function MaterialService.Deposit(player)
 end
 
 local function emitRefined(state, id)
-	local definition = Config.GetMaterialStone(id)
-	local index = #state.Refined + 1
-	local cframe = state.RefinedOutputCFrame * CFrame.new(slotOffset(index, 4, 1.05))
-	local stone = makeStonePart(definition, cframe * CFrame.Angles(0, 0, math.rad(90)), true)
-	stone.Parent = state.RefinedFolder
-	table.insert(state.Refined, { Id = id, Part = stone })
+	table.insert(state.Refined, { Id = id, ReadyAt = os.clock() + Config.RefineryQueue.BeltTravelSeconds })
 end
 
 local function processRefinery(player, state, dt)
@@ -382,15 +364,18 @@ local function processRefinery(player, state, dt)
 		state.RefineClock = math.min(state.RefineClock, Config.RefineryQueue.SecondsPerStone)
 		return
 	end
-	local totals = refineryTotals(player)
-	local profile = PlayerDataService.Get(player)
-	local levelMult = 1 + math.max(0, ((profile and profile.FactoryLevel) or 1) - 1) * Config.FactoryUpgrade.ProductionMultiplier
-	local seconds = Config.RefineryQueue.SecondsPerStone / math.max(1, levelMult) / (1 + totals.ProductionSpeed / 100)
+	local stats = refineryStats(player)
+	local seconds = stats.SecondsPerStone
 	state.RefineClock += dt
 	local changed = false
 	while state.RefineClock >= seconds and #state.Queue > 0 and #state.Refined < Config.RefineryQueue.OutputCapacity do
 		state.RefineClock -= seconds
-		emitRefined(state, table.remove(state.Queue, 1))
+		local id = table.remove(state.Queue, 1)
+		local copies = math.floor(stats.StonesPerStone)
+		if math.random() < stats.StonesPerStone - copies then copies += 1 end
+		for _ = 1, copies do
+			emitRefined(state, id)
+		end
 		changed = true
 	end
 	if changed then
@@ -400,15 +385,14 @@ end
 
 function MaterialService.CollectRefined(player)
 	local state = states[player]
-	if not state or #state.Refined == 0 then
+	local count = state and readyCount(state.Refined) or 0
+	if count == 0 then
 		return false, 0
 	end
-	local count = #state.Refined
-	for _, entry in ipairs(state.Refined) do
-		table.insert(state.CarriedRefinedIds, entry.Id)
-		if entry.Part then entry.Part:Destroy() end
+	for _ = 1, count do
+		table.insert(state.CarriedRefinedIds, table.remove(state.Refined, 1).Id)
 	end
-	state.Refined = {}
+	state.RefinedFirst += count
 	PlayerDataService.SetTutorialStage(player, 9)
 	updateCounts(player, state, true)
 	refreshTutorialMarker(player, state)
@@ -420,16 +404,16 @@ function MaterialService.Sell(player)
 	if not state or #state.CarriedRefinedIds == 0 then
 		return false, 0, 0
 	end
-	local totals = refineryTotals(player)
-	local profile = PlayerDataService.Get(player)
-	local levelMult = 1 + math.max(0, ((profile and profile.FactoryLevel) or 1) - 1) * Config.FactoryUpgrade.ProductionMultiplier
+	local stats = refineryStats(player)
 	local payout = 0
 	local count = #state.CarriedRefinedIds
 	for _, id in ipairs(state.CarriedRefinedIds) do
-		local definition = Config.GetMaterialStone(id)
-		payout += math.floor(definition.Value * (1 + totals.Profit / 100) * levelMult + 0.5)
+		local price = id == "Gold" and stats.GoldPrice or stats.BasicPrice
+		if math.random() * 100 < stats.JackpotChance then price *= Config.JackpotMultiplier end
+		payout += price
 	end
 	state.CarriedRefinedIds = {}
+	player:SetAttribute("LastSale", payout)
 	PlayerDataService.AddCredits(player, payout)
 	PlayerDataService.SetTutorialStage(player, 10)
 	updateCounts(player, state, true)
@@ -518,6 +502,12 @@ local function buildInteractions(player, state, lot)
 		updateCounts(player, state, true)
 		refreshTutorialMarker(player, state)
 	end)
+	-- Only the prompt opens the window; walking over the pad must not.
+	state.InspectPrompt.Triggered:Connect(function(triggeringPlayer)
+		if triggeringPlayer == player and onInspect then
+			onInspect(player, "Extractor", inspect)
+		end
+	end)
 	state.ExtractorInspect = inspect
 	state.LeverTarget = findLeverTarget(lot)
 	state.PlatformTarget = findPlatformTarget(lot)
@@ -526,27 +516,27 @@ end
 
 local function updatePromptText(state)
 	if state.CollectPrompt then
-		state.CollectPrompt.ObjectText = string.format("Conveyor Output (%d/%d)", #state.Pile, Config.Extractor.ConveyorCapacity)
+		state.CollectPrompt.ObjectText = string.format("Conveyor Output (%d/%d)", readyCount(state.Pile), Config.Extractor.ConveyorCapacity)
 	end
 	if state.DepositPrompt then
 		state.DepositPrompt.ObjectText = string.format("Raw Stones (%d carried)", #state.CarriedIds)
 	end
 	if state.RefinedPrompt then
-		state.RefinedPrompt.ObjectText = string.format("Refined Output (%d ready)", #state.Refined)
+		state.RefinedPrompt.ObjectText = string.format("Refined Output (%d ready)", readyCount(state.Refined))
 	end
 	if state.SellPrompt then
 		state.SellPrompt.ObjectText = string.format("Refined Stones (%d carried)", #state.CarriedRefinedIds)
 	end
 end
 
-function MaterialService.Init(dataService, stateChangedCallback)
+function MaterialService.Init(dataService, stateChangedCallback, inspectCallback)
 	PlayerDataService = dataService
 	onStateChanged = stateChangedCallback
+	onInspect = inspectCallback
 end
 
 function MaterialService.Register(player, lotModel, lotIndex)
 	local offsetX = (lotIndex - 1) * Config.LotSpacing
-	local inputCF = CFrame.new(offsetX - 22, 4, -14)
 	local outputCF = CFrame.new(offsetX - 8, 4, -22)
 	local inspectCF = CFrame.new(offsetX - 16, 4, -8)
 	local extractor = lotModel:FindFirstChild("Extractor")
@@ -554,7 +544,6 @@ function MaterialService.Register(player, lotModel, lotIndex)
 		local deck = extractor:FindFirstChild("conv_deck", true)
 		if deck then
 			local half = deck.Size.X / 2
-			inputCF = deck.CFrame * CFrame.new(half - 0.8, deck.Size.Y / 2 + 0.7, 0)
 			outputCF = deck.CFrame * CFrame.new(-half + 0.8, deck.Size.Y / 2 + 0.7, 0)
 		end
 		local pickupAnchor = lotModel:FindFirstChild("OrePickupAnchor", true)
@@ -565,22 +554,13 @@ function MaterialService.Register(player, lotModel, lotIndex)
 		inspectCF = CFrame.new(boundsCF.Position + Vector3.new(0, math.max(2, boundsSize.Y * 0.15), boundsSize.Z * 0.75 + 4))
 	end
 
-	local rawFolder = Instance.new("Folder")
-	rawFolder.Name = "MaterialStones"
-	rawFolder.Parent = lotModel
-	local refinedFolder = Instance.new("Folder")
-	refinedFolder.Name = "RefinedStones"
-	refinedFolder.Parent = lotModel
-
-	local tray = lotModel:FindFirstChild("RefineryOutputTray")
-	local refinedOutputCF = tray and (tray.CFrame * CFrame.new(0, tray.Size.Y / 2 + 0.6, 0))
-		or CFrame.new(offsetX + 17, 1.4, -24)
-
 	local state = {
 		Player = player,
 		LotModel = lotModel,
 		LotOffsetX = offsetX,
 		Pile = {},
+		PileFirst = 1,
+		RefinedFirst = 1,
 		CarriedIds = {},
 		Queue = {},
 		Refined = {},
@@ -589,11 +569,7 @@ function MaterialService.Register(player, lotModel, lotIndex)
 		RefineClock = 0,
 		TutorialClock = 0,
 		TutorialStageShown = 0,
-		RawFolder = rawFolder,
-		RefinedFolder = refinedFolder,
-		InputCFrame = inputCF,
 		OutputCFrame = outputCF,
-		RefinedOutputCFrame = refinedOutputCF,
 		ExtractorInspectCFrame = inspectCF,
 		ForceNextMutation = false,
 	}
@@ -609,7 +585,7 @@ function MaterialService.OnEquipmentChanged(player)
 	local profile = PlayerDataService.Get(player)
 	if state and profile and profile.StarterStoneEquipped and not profile.TutorialGoldProduced then
 		state.ForceNextMutation = true
-		state.Clock = extractorInterval(player)
+		state.Clock = extractorStats(player).Interval
 		state.TutorialStageShown = 0
 		refreshTutorialMarker(player, state)
 	end
@@ -630,7 +606,7 @@ end
 function MaterialService.DebugProduce(player, stoneId)
 	local state = states[player]
 	if not state then return false end
-	emitRawStone(state, Config.GetMaterialStone(stoneId or "Basic"))
+	emitRawStone(state, stoneId or "Basic")
 	updateCounts(player, state, true)
 	return true
 end
@@ -651,8 +627,8 @@ function MaterialService.Clear(player)
 	local state = states[player]
 	if state then
 		if state.TutorialMarker then state.TutorialMarker:Destroy() end
-		if state.RawFolder then state.RawFolder:Destroy() end
-		if state.RefinedFolder then state.RefinedFolder:Destroy() end
+		player:SetAttribute("CarriedRaw", nil)
+		player:SetAttribute("CarriedRefined", nil)
 		states[player] = nil
 	end
 end
@@ -662,7 +638,7 @@ function MaterialService.Start()
 		for player, state in pairs(states) do
 			if player.Parent and state.LotModel and state.LotModel.Parent then
 				state.Clock += dt
-				local interval = extractorInterval(player)
+				local interval = extractorStats(player).Interval
 				if state.Clock >= interval then
 					state.Clock -= interval
 					produce(player, state)
@@ -671,6 +647,7 @@ function MaterialService.Start()
 				state.TutorialClock += dt
 				if state.TutorialClock >= 0.5 then
 					state.TutorialClock = 0
+					state.LotModel:SetAttribute("ExtractorRunning", canProduce(player, state))
 					updatePromptText(state)
 					refreshTutorialMarker(player, state)
 				end

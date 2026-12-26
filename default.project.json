@@ -45,6 +45,14 @@
           "$path": "src/StarterPlayer/StarterPlayerScripts/MVPStatusHUD.client.lua",
           "$ignoreUnknownInstances": true
         },
+        "MachineMotion": {
+          "$path": "src/StarterPlayer/StarterPlayerScripts/MachineMotion.client.lua",
+          "$ignoreUnknownInstances": true
+        },
+        "FactoryVisuals": {
+          "$path": "src/StarterPlayer/StarterPlayerScripts/FactoryVisuals.client.lua",
+          "$ignoreUnknownInstances": true
+        },
         "TransitConveyorVisuals": {
           "$path": "src/StarterPlayer/StarterPlayerScripts/TransitConveyorVisuals.client.lua",
           "$ignoreUnknownInstances": true

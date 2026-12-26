@@ -30,8 +30,8 @@ function Navigation.New(parent, onSelect)
 
 	-- Hover flyout, sits to the left of the column.
 	local flyout = UIKit.Panel({
-		Size = UDim2.fromOffset(190, 54),
-		Position = UDim2.new(1, -296, 0.5, -100),
+		Size = UDim2.fromOffset(216, 62),
+		Position = UDim2.new(1, -334, 0.5, -100),
 		Color = Theme.Colors.Panel,
 		Transparency = 0.05,
 		StrokeColor = Theme.Colors.AccentAlt,
@@ -44,15 +44,15 @@ function Navigation.New(parent, onSelect)
 		Size = UDim2.new(1, 0, 0, 18),
 		Text = "",
 		Font = Theme.Fonts.Heading,
-		TextSize = 10,
+		TextSize = 16,
 		Color = Theme.Colors.AccentAlt,
 		Parent = flyout,
 	})
 	local flyBlurb = UIKit.Label({
 		Size = UDim2.new(1, 0, 0, 16),
-		Position = UDim2.fromOffset(0, 18),
+		Position = UDim2.fromOffset(0, 23),
 		Text = "",
-		TextSize = 9,
+		TextSize = 13,
 		Color = Theme.Colors.SubText,
 		Parent = flyout,
 	})

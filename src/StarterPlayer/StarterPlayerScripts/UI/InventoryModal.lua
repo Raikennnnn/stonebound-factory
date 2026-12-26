@@ -74,6 +74,9 @@ local function openStoneDetails(stone)
 	})
 end
 
+-- Lets the hotbar open the same details pop-up.
+InventoryModal.OpenDetails = openStoneDetails
+
 local function clearGrid()
 	for _, c in ipairs(grid:GetChildren()) do
 		if not c:IsA("UIGridLayout") then

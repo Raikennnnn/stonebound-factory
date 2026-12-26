@@ -112,6 +112,26 @@ function Assets.Tab(tabId, active)
 	return nil
 end
 
+-- Machine inspection panels. The title, section names and X are baked in.
+Assets.Machines = {
+	Extractor = "136710353003247",
+}
+
+-- Buttons for the luck board. Their bottom box is empty for the live price.
+Assets.Board = {
+	Luck = "112031978181813",
+	Platform = "109163459518457",
+}
+
+function Assets.BoardImage(key)
+	return "rbxassetid://" .. Assets.Board[key]
+end
+
+function Assets.MachineImage(machine)
+	local id = Assets.Machines[machine]
+	return id and "rbxassetid://" .. id or nil
+end
+
 -- Stone Index artwork. Functional text, rarity states, progress fill, and
 -- undiscovered fallbacks remain code-driven so the screen still works if an
 -- individual image is removed or temporarily unavailable.

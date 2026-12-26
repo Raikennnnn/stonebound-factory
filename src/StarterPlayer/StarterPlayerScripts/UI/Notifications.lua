@@ -6,11 +6,11 @@ local Notifications = {}
 local layer
 
 local KIND_STYLE = {
-	Success = { Color = Theme.Colors.Success, Icon = "✓" },
+	Success = { Color = Theme.Colors.Success, Icon = "+" },
 	Error = { Color = Theme.Colors.Danger, Icon = "!" },
 	Warning = { Color = Theme.Colors.Warning, Icon = "!" },
 	Info = { Color = Theme.Colors.Accent, Icon = "i" },
-	Rare = { Color = Theme.Colors.AccentAlt, Icon = "★" },
+	Rare = { Color = Theme.Colors.AccentAlt, Icon = "!" },
 }
 
 function Notifications.Init(notificationLayer)
@@ -47,7 +47,7 @@ function Notifications.Push(kind, text, duration)
 	UIKit.ListLayout(row, Enum.FillDirection.Horizontal, 10, Enum.HorizontalAlignment.Left, Enum.VerticalAlignment.Center)
 
 	local badge = UIKit.Panel({
-		Size = UDim2.fromOffset(22, 22),
+		Size = UDim2.fromOffset(26, 26),
 		Color = style.Color,
 		Transparency = 0,
 		Corner = Theme.CornerPill,
@@ -59,18 +59,18 @@ function Notifications.Push(kind, text, duration)
 		Text = style.Icon,
 		Color = Theme.Colors.Overlay,
 		Font = Theme.Fonts.Heading,
-		TextSize = 9,
+		TextSize = 16,
 		AlignX = Enum.TextXAlignment.Center,
 		Parent = badge,
 	})
 
 	UIKit.Label({
-		Size = UDim2.new(1, -34, 0, 0),
+		Size = UDim2.new(1, -38, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		Text = text,
 		Color = Theme.Colors.Text,
-		Font = Theme.Fonts.Body,
-		TextSize = 10,
+		Font = Theme.Fonts.SubHeading,
+		TextSize = 14,
 		Wrapped = true,
 		Parent = row,
 	})

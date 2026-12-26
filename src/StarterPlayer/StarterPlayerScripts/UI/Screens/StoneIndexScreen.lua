@@ -607,7 +607,7 @@ function StoneIndexScreen.New(parent, options)
 				"RARITY TIER    %s\nSTATUS          Not discovered\n\nIts identity and value remain hidden.",
 				string.upper(definition.Rarity)
 			)
-			detailHint.Text = "Keep rolling on a platform that supports this rarity."
+			detailHint.Text = "Keep rolling to find it."
 		end
 		refreshCardSelection()
 	end

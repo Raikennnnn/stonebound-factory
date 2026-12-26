@@ -1,7 +1,8 @@
 -- Stonebound Factory -- client GUI entry point.
 -- Layout follows the art mockup: top-left action cluster, top-center
 -- resource pills, top-right logo, right-side circular navigation,
--- bottom-left currency pill, bottom-right notifications.
+-- bottom-left currency pill, bottom-center stone hotbar, bottom-right
+-- notifications.
 -- Rolling stays lever-only: no client roll button, no roll remote.
 
 local Players = game:GetService("Players")
@@ -22,12 +23,18 @@ local Modals = require(UI:WaitForChild("Modals"))
 local InventoryModal = require(UI:WaitForChild("InventoryModal"))
 local TopBar = require(UI:WaitForChild("TopBar"))
 local Navigation = require(UI:WaitForChild("Navigation"))
+local Format = require(UI:WaitForChild("Format"))
+local Hotbar = require(UI:WaitForChild("Hotbar"))
+local RollReveal = require(UI:WaitForChild("RollReveal"))
+local UpgradeBoard = require(UI:WaitForChild("UpgradeBoard"))
 
 local Screens = UI:WaitForChild("Screens")
 local SCREEN_MODULES = {
 	Factory = require(Screens:WaitForChild("FactoryScreen")),
 	Index = require(Screens:WaitForChild("StoneIndexScreen")),
 	Upgrades = require(Screens:WaitForChild("UpgradesScreen")),
+	Extractor = require(Screens:WaitForChild("ExtractorScreen")),
+	Settings = require(Screens:WaitForChild("SettingsScreen")),
 }
 
 local stale = playerGui:FindFirstChild("StoneboundUI")
@@ -56,9 +63,6 @@ topHolder.Parent = background
 
 local navHolder = UIKit.New("Frame", { Name = "Navigation", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 3 })
 navHolder.Parent = background
-
-local content = UIKit.New("Frame", { Name = "Content", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 1 })
-content.Parent = background
 
 local modalLayer = UIKit.New("Frame", { Name = "ModalLayer", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 10 })
 modalLayer.Parent = background
@@ -111,7 +115,6 @@ local luckValueLabel = UIKit.New("TextLabel", {
 	Text = "1.00%",
 	-- Match the currency number instead of using a separate outlined style.
 	TextColor3 = Color3.fromRGB(85, 240, 145),
-	TextStrokeTransparency = 1,
 	Font = Theme.Fonts.Heading,
 	TextSize = 12,
 	TextScaled = true,
@@ -120,6 +123,7 @@ local luckValueLabel = UIKit.New("TextLabel", {
 	ZIndex = 5,
 })
 luckValueLabel.Parent = luckHolder
+UIKit.New("UIStroke", { Color = Theme.Colors.Overlay, Thickness = 2, Parent = luckValueLabel })
 
 local loadingScreen = UIKit.New("Frame", {
 	Name = "LoadingScreen",
@@ -133,7 +137,7 @@ UIKit.Label({
 	Size = UDim2.fromScale(1, 1),
 	Text = "STONEBOUND FACTORY\nConnecting to your factory...",
 	Font = Theme.Fonts.Heading,
-	TextSize = 15,
+	TextSize = 26,
 	Color = Theme.Colors.AccentAlt,
 	AlignX = Enum.TextXAlignment.Center,
 	Wrapped = true,
@@ -145,6 +149,7 @@ Notifications.Init(notificationLayer)
 Modals.Init(modalLayer)
 InventoryModal.Init(modalLayer)
 RemoteBridge.Init()
+UpgradeBoard.Init()
 
 RemoteBridge.OnError:Connect(function(message)
 	Notifications.Push("Error", message)
@@ -153,11 +158,13 @@ end)
 local screenInstances = {}
 local currentScreenId
 local nav
+local hotbar
 local applyLayout
 
 local function setIndexOverlayActive(active)
 	currencyHolder.Visible = not active
 	luckHolder.Visible = not active
+	hotbar.Instance.Visible = not active
 end
 
 local function hideScreens()
@@ -183,44 +190,65 @@ local function showScreen(id)
 	if applyLayout then applyLayout() end
 end
 
-nav = Navigation.New(navHolder, function(id)
+-- Only one panel is open at a time; pressing its own button closes it.
+local function closePanels()
 	InventoryModal.Close()
-	if id == "Index" and currentScreenId == "Index" then
+	hideScreens()
+end
+
+local function toggleInventory()
+	if InventoryModal.IsOpen() then
+		InventoryModal.Close()
+	else
+		hideScreens()
+		InventoryModal.Open()
+	end
+end
+
+hotbar = Hotbar.New(background, {
+	OnStone = function(stone)
+		if not Modals.IsOpen() then
+			InventoryModal.OpenDetails(stone)
+		end
+	end,
+	OnBag = toggleInventory,
+})
+
+RollReveal.Init(background, function(visible)
+	for _, holder in ipairs({ topHolder, navHolder, currencyHolder, luckHolder, hotbar.Instance, notificationLayer }) do
+		holder.Visible = visible
+	end
+end)
+
+local function toggleScreen(id)
+	InventoryModal.Close()
+	if currentScreenId == id then
 		hideScreens()
 	else
 		showScreen(id)
 	end
+end
+
+nav = Navigation.New(navHolder, function(id)
+	toggleScreen(id)
 end)
 
 local topBar = TopBar.New(topHolder, {
 	OnMenu = function()
-		-- MENU has no backend yet; it toggles the Upgrades screen so the
-		-- factory upgrade and platform rows stay reachable.
-		InventoryModal.Close()
-		showScreen("Upgrades")
+		toggleScreen("Upgrades")
 	end,
-	OnInventory = function()
-		if InventoryModal.IsOpen() then
-			InventoryModal.Close()
-		else
-			InventoryModal.Open()
-		end
-	end,
+	OnInventory = toggleInventory,
 	OnQuests = function()
+		closePanels()
 		Notifications.Push("Info", "Quests are not implemented yet.")
 	end,
 	OnSettings = function()
-		Notifications.Push("Info", "Settings are not implemented yet.")
+		toggleScreen("Settings")
 	end,
 })
 
 for id, module in pairs(SCREEN_MODULES) do
-	local options
-	if id == "Index" then
-		options = { OnClose = hideScreens }
-	end
-	local screenParent = id == "Index" and modalLayer or content
-	local screen = module.New(screenParent, options)
+	local screen = module.New(modalLayer, { OnClose = hideScreens })
 	screen.Instance.Visible = false
 	screenInstances[id] = screen
 end
@@ -243,21 +271,25 @@ applyLayout = function()
 	local topHeight = isMobile and 74 or 68
 	topHolder.Size = UDim2.new(1, 0, 0, topHeight)
 
-	currencyHolder.Position = UDim2.new(0, -70, 1, -(56 + safeBottom))
-	luckHolder.Position = UDim2.new(0, -70, 1, -(118 + safeBottom))
-	notificationLayer.Position = UDim2.new(1, -346, 1, -(300 + safeBottom))
+	if isMobile then
+		-- The bottom belongs to the navigation row and hotbar on phones.
+		luckHolder.Position = UDim2.fromOffset(-70, topHeight + 4)
+		currencyHolder.Position = UDim2.fromOffset(-70, topHeight + 62)
+		notificationLayer.Position = UDim2.new(0.5, -165, 0, topHeight + 130)
+		hotbar.Instance.Position = UDim2.new(0.5, 0, 1, -112)
+		hotbar:SetWidth(viewport.X / uiScale.Scale - 24)
+	else
+		currencyHolder.Position = UDim2.new(0, -70, 1, -(56 + safeBottom))
+		luckHolder.Position = UDim2.new(0, -70, 1, -(118 + safeBottom))
+		notificationLayer.Position = UDim2.new(1, -346, 1, -(300 + safeBottom))
+		hotbar.Instance.Position = UDim2.new(0.5, 0, 1, -safeBottom)
+		-- Leave room for the notifications, mirrored on the other side.
+		hotbar:SetWidth(viewport.X - 2 * 354)
+	end
+	RollReveal.SetTop(isMobile and topHeight + 130 or topHeight + 8)
 
 	if indexMobileOverlay then
-		content.Position = UDim2.fromOffset(8, 8)
-		content.Size = UDim2.new(1, -16, 1, -(16 + safeBottom))
 		notificationLayer.Position = UDim2.new(0.5, -165, 0, 8)
-	elseif isMobile then
-		content.Position = UDim2.fromOffset(12, topHeight + 6)
-		content.Size = UDim2.new(1, -24, 1, -(topHeight + 100 + safeBottom))
-		notificationLayer.Position = UDim2.new(0.5, -165, 0, topHeight + 6)
-	else
-		content.Position = UDim2.fromOffset(20, topHeight + 6)
-		content.Size = UDim2.new(1, -(20 + 110), 1, -(topHeight + 80 + safeBottom))
 	end
 end
 
@@ -266,42 +298,28 @@ if workspace.CurrentCamera then
 end
 applyLayout()
 
--- Roll results are pushed by the server when the lever is pulled.
-RemoteBridge.RollResult.OnClientEvent:Connect(function(response)
-	if not response then return end
-	if response.Ok and response.Result then
-		StateStore.SetPendingRoll(response.Result)
-		local rollScreen = screenInstances.Roll
-		if rollScreen and rollScreen.NotifyRolled then
-			rollScreen:NotifyRolled()
-		end
-		if response.Result.Rarity == "Rare" or response.Result.Rarity == "Epic" then
-			Notifications.Push("Rare", string.format("%s stone surfaced: %s!", response.Result.Rarity, response.Result.Name))
-		end
-		InventoryModal.Close()
-		Modals.OpenRollResult(response.Result, {
-			OnBuy = function()
-				local purchase = RemoteBridge.RequestPurchase()
-				if purchase and purchase.Ok then
-					Notifications.Push("Success", purchase.Message or "Stone purchased.")
-				elseif purchase then
-					Notifications.Push("Error", purchase.Message or "Purchase failed.")
-				end
-				return purchase
-			end,
-			OnSkip = function() RemoteBridge.RequestSkip() end,
-			OnClose = function() RemoteBridge.RequestSkip() end,
-		})
-	elseif not response.Ok then
-		Notifications.Push("Warning", response.Message or "Could not roll.")
-	end
+-- The server sends this when the player uses a machine's Inspect prompt.
+RemoteBridge.InspectMachine.OnClientEvent:Connect(function(machine, pad)
+	local screen = screenInstances[machine]
+	if not screen then return end
+	InventoryModal.Close()
+	screen:SetTarget(pad)
+	showScreen(machine)
+end)
+
+-- The server sends the results once the stones have landed on the platforms.
+RemoteBridge.RollResult.OnClientEvent:Connect(function(results)
+	closePanels()
+	RollReveal.Play(results)
 end)
 
 local function refreshAll()
 	topBar:Refresh()
-	currencyLabel.Text = string.format("%d", StateStore.Snapshot.Credits or 0)
+	currencyLabel.Text = Format.Credits(StateStore.Snapshot.Credits or 0)
 	luckValueLabel.Text = string.format("%.2f%%", StateStore.Snapshot.Luck or 1)
 	InventoryModal.Refresh()
+	hotbar:Refresh()
+	UpgradeBoard.Refresh()
 	local active = screenInstances[currentScreenId]
 	if active then active:Refresh() end
 end

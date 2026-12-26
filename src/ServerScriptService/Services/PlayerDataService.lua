@@ -35,6 +35,7 @@ local function copyStone(stone)
 		Traits = copyTraits(stone.Traits),
 		Price = stone.Price,
 		BasePrice = stone.BasePrice,
+		Odds = stone.Odds,
 		Assignment = stone.Assignment,
 		PreferredAssignment = stone.PreferredAssignment,
 		PlatformNumber = stone.PlatformNumber,
@@ -49,6 +50,7 @@ function PlayerDataService.Initialize(player)
 	profiles[player] = {
 		Credits = Config.StartingCredits,
 		BaseLuck = Config.StartingLuck,
+		LuckLevel = 0,
 		Ore = Config.StartingOre,
 		Shards = Config.StartingShards,
 		CarriedStones = 0,
@@ -59,6 +61,7 @@ function PlayerDataService.Initialize(player)
 		CarriedRefined = 0,
 		Inventory = {},
 		DiscoveredStones = {},
+		RolledStones = {},
 		Equipped = { nil, nil, nil },
 		FactoryLevel = 1,
 		LotIndex = nil,
@@ -257,69 +260,25 @@ function PlayerDataService.EquipStone(player, uid, slot, requestedAssignment)
 	return true, string.format("%s equipped to %s.", stone.Name, assignment)
 end
 
-local function blankTotals()
-	return {
-		Profit = 0,
-		Luck = 0,
-		LuckMultiplier = 1,
-		ProductionSpeed = 0,
-		Yield = 0,
-		MutationChance = 0,
-		TraitCopyChance = 0,
-	}
-end
-
+-- Trait totals from the equipped stones, for one machine or (nil) everything.
 function PlayerDataService.GetMachineTraitTotals(player, machine)
+	local totals = Config.NewTraitTotals()
 	local profile = profiles[player]
-	local totals = blankTotals()
-	if not profile then
-		return totals
-	end
-	for slot = 1, Config.MaxEquipmentSlots do
-		local stone = PlayerDataService.FindStone(player, profile.Equipped[slot])
-		if stone then
-			for _, trait in ipairs(stone.Traits or {}) do
-				local applies = trait.Assignment == "Global"
-					or stone.Assignment == machine
-					or (machine == "Global" and trait.Name == "Luck")
-				if applies then
-					if trait.Name == "Luck" then
-						totals.LuckMultiplier *= math.max(1, trait.Value or 1)
-					elseif totals[trait.Name] ~= nil then
-						totals[trait.Name] += trait.Value or 0
-					end
-				end
+	if profile then
+		for slot = 1, Config.MaxEquipmentSlots do
+			local stone = PlayerDataService.FindStone(player, profile.Equipped[slot])
+			if stone then
+				Config.AddStoneTraits(totals, stone, machine)
 			end
 		end
 	end
-	totals.Luck = (profile.BaseLuck or Config.StartingLuck) * totals.LuckMultiplier
-	return totals
-end
-
-function PlayerDataService.GetTraitTotals(player)
-	local profile = profiles[player]
-	local totals = blankTotals()
-	if not profile then
-		return totals
-	end
-	for slot = 1, Config.MaxEquipmentSlots do
-		local stone = PlayerDataService.FindStone(player, profile.Equipped[slot])
-		if stone then
-			for _, trait in ipairs(stone.Traits or {}) do
-				if trait.Name == "Luck" then
-					totals.LuckMultiplier *= math.max(1, trait.Value or 1)
-				elseif totals[trait.Name] ~= nil then
-					totals[trait.Name] += trait.Value or 0
-				end
-			end
-		end
-	end
-	totals.Luck = (profile.BaseLuck or Config.StartingLuck) * totals.LuckMultiplier
 	return totals
 end
 
 function PlayerDataService.GetPlayerLuck(player)
-	return PlayerDataService.GetTraitTotals(player).Luck
+	local profile = profiles[player]
+	local base = profile and profile.BaseLuck or Config.StartingLuck
+	return math.min(Config.MaxLuck, base * PlayerDataService.GetMachineTraitTotals(player).LuckMultiplier)
 end
 
 function PlayerDataService.SetMaterialCounts(player, carriedBasic, carriedGold, queueCount, readyCount, carriedRefined)
@@ -378,6 +337,7 @@ function PlayerDataService.Snapshot(player)
 	local snapshot = {
 		Credits = profile.Credits,
 		BaseLuck = profile.BaseLuck,
+		LuckLevel = profile.LuckLevel or 0,
 		Luck = PlayerDataService.GetPlayerLuck(player),
 		Ore = profile.Ore,
 		Shards = profile.Shards,

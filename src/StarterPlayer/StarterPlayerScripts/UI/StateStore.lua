@@ -2,6 +2,9 @@
 -- subscribe to changes. Nothing here generates or approves anything --
 -- it only mirrors what StateUpdated / RollResult / GetState already sent.
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Config = require(ReplicatedStorage.Shared.Config)
+
 local StateStore = {}
 
 StateStore.Snapshot = {
@@ -93,6 +96,19 @@ function StateStore.FindStone(uid)
 		end
 	end
 	return nil
+end
+
+-- Trait totals from the equipped stones for one machine, for display only.
+function StateStore.GetMachineTotals(machine)
+	local totals = Config.NewTraitTotals()
+	for slot = 1, 3 do
+		local uid = (StateStore.Snapshot.Equipped or {})[slot]
+		local stone = uid and StateStore.FindStone(uid)
+		if stone then
+			Config.AddStoneTraits(totals, stone, machine)
+		end
+	end
+	return totals
 end
 
 -- Mirrors PlayerDataService.GetTraitTotals for display purposes only.

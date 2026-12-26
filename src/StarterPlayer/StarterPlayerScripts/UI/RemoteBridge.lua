@@ -8,9 +8,9 @@ local errorEvent
 local remotes
 
 local function safeInvoke(remote, ...)
-	local args = { ... }
+	local args = table.pack(...)
 	local ok, result = pcall(function()
-		return remote:InvokeServer(table.unpack(args))
+		return remote:InvokeServer(table.unpack(args, 1, args.n))
 	end)
 	if not ok then
 		errorEvent:Fire("Lost connection to the server. Please try again.")
@@ -41,10 +41,12 @@ function RemoteBridge.Init()
 	RemoteBridge.Skip = remotes:WaitForChild("Skip")
 	RemoteBridge.Equip = remotes:WaitForChild("Equip")
 	RemoteBridge.Upgrade = remotes:WaitForChild("Upgrade")
+	RemoteBridge.UpgradeLuck = remotes:WaitForChild("UpgradeLuck")
 	RemoteBridge.UnlockPlatform = remotes:WaitForChild("UnlockPlatform")
 	RemoteBridge.GetState = remotes:WaitForChild("GetState")
 	RemoteBridge.StateUpdated = remotes:WaitForChild("StateUpdated")
 	RemoteBridge.RollResult = remotes:WaitForChild("RollResult")
+	RemoteBridge.InspectMachine = remotes:WaitForChild("InspectMachine")
 
 	RemoteBridge.StateUpdated.OnClientEvent:Connect(function(snapshot, cost, platforms)
 		StateStore.SetSnapshot(snapshot)
@@ -77,8 +79,9 @@ function RemoteBridge.RequestSkip()
 	return response
 end
 
-function RemoteBridge.RequestEquip(uid, slot)
-	local response = safeInvoke(RemoteBridge.Equip, uid, slot)
+-- assignment is optional; without it the server picks the stone's own machine.
+function RemoteBridge.RequestEquip(uid, slot, assignment)
+	local response = safeInvoke(RemoteBridge.Equip, uid, slot, assignment)
 	RemoteBridge.RefreshState()
 	return response
 end
@@ -89,6 +92,12 @@ end
 
 function RemoteBridge.RequestUpgrade()
 	local response = safeInvoke(RemoteBridge.Upgrade)
+	RemoteBridge.RefreshState()
+	return response
+end
+
+function RemoteBridge.RequestUpgradeLuck()
+	local response = safeInvoke(RemoteBridge.UpgradeLuck)
 	RemoteBridge.RefreshState()
 	return response
 end

@@ -372,8 +372,8 @@ function Components.CurrencyBar(props)
 
 		-- The bar sits between the coin (left) and the plus (right).
 		valueLabel = UIKit.Label({
-			Size = UDim2.new(0.56, 0, 0.42, 0),
-			Position = UDim2.new(0.21, 0, 0.29, 0),
+			Size = UDim2.new(0.24, 0, 0.42, 0),
+			Position = UDim2.new(0.405, 0, 0.29, 0),
 			Text = "0",
 			Font = Theme.Fonts.Heading,
 			TextSize = 12,

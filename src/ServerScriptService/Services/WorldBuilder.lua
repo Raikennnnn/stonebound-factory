@@ -1,6 +1,5 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
-local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local KeyframeSequenceProvider = game:GetService("KeyframeSequenceProvider")
 
@@ -33,7 +32,7 @@ local function billboard(adornee, text, color, offset, width)
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "WorldLabel"
 	gui.Adornee = adornee
-	gui.Size = UDim2.fromOffset(math.floor((width or 250) * 0.58), 36)
+	gui.Size = UDim2.fromOffset(width or 250, 44)
 	gui.StudsOffsetWorldSpace = offset or Vector3.new(0, 3, 0)
 	gui.AlwaysOnTop = true
 	gui.MaxDistance = 120
@@ -47,16 +46,16 @@ local function billboard(adornee, text, color, offset, width)
 	label.TextColor3 = color or Color3.new(1, 1, 1)
 	label.TextStrokeTransparency = 0.9
 	label.TextScaled = false
-	label.TextSize = 11
+	label.TextSize = 16
 	label.TextWrapped = true
-	label.Font = Enum.Font.Gotham
+	label.Font = Enum.Font.GothamBold
 	label.Parent = gui
 	local corner = Instance.new("UICorner")
 	corner.CornerRadius = UDim.new(0, 10)
 	corner.Parent = label
 	local stroke = Instance.new("UIStroke")
-	stroke.Color = color or Color3.fromRGB(80, 210, 255)
-	stroke.Thickness = 1
+	stroke.Color = Color3.fromRGB(10, 14, 26)
+	stroke.Thickness = 2
 	stroke.Parent = label
 	return gui
 end
@@ -464,71 +463,36 @@ local function addLotAtmosphere(plot)
 	plot:SetAttribute("MachineAmbienceEnabled", extractorAnchor ~= nil and refineryAnchor ~= nil)
 end
 
-local function driveAnimNodes(model)
-	local nodes = {}
-	for _, d in ipairs(model:GetDescendants()) do
-		if d.Name:match("^anim_") and (d:IsA("BasePart") or d:IsA("Bone")) then
-			local mode = "spin"
-			if d.Name:find("swing") then mode = "swing" end
-			if d.Name:find("slide") then mode = "slide" end
-			if d.Name:find("bucket") or d.Name:find("slat") then mode = "translate" end
-			local motor = nil
-			local motorC0 = nil
-			if d:IsA("BasePart") then
-				for _, c in ipairs(d:GetChildren()) do
-					if c:IsA("Motor6D") and c.Part1 == d then
-						motor = c
-						motorC0 = c.C0
-						break
-					end
-				end
-			end
-			table.insert(nodes, {
-				Target = d,
-				IsBone = d:IsA("Bone"),
-				Motor = motor,
-				MotorC0 = motorC0,
-				Origin = d:IsA("Bone") and d.Transform or d.CFrame,
-				Mode = mode,
-				Speed = 1 + math.random() * 0.3,
-				Phase = math.random() * math.pi * 2,
-			})
+-- The brass ring around the drill hole was imported standing upright, half
+-- buried in the floor. Hide it and lay a new one flat.
+local function layShaftCollar(plot)
+	local collar = plot:FindFirstChild("shaft_collar", true)
+	local trim = plot:FindFirstChild("shaft_collar_trim", true)
+	if not collar or not trim then return end
+	for _, ring in ipairs({
+		{ Source = collar, Radius = 3.75, Width = 1.2, Height = 0.6, Color = Color3.fromRGB(58, 64, 104) },
+		{ Source = trim, Radius = 4.5, Width = 0.45, Height = 0.4, Color = Color3.fromRGB(176, 126, 44) },
+	}) do
+		ring.Source.Transparency = 1
+		ring.Source.CanCollide = false
+		ring.Source.CanQuery = false
+		ring.Source.CanTouch = false
+		local segments = 24
+		for index = 1, segments do
+			local piece = Instance.new("Part")
+			piece.Name = "ShaftCollarPiece"
+			piece.Anchored = true
+			piece.Size = Vector3.new(2 * math.pi * (ring.Radius + ring.Width / 2) / segments, ring.Height, ring.Width)
+			piece.CFrame = CFrame.new(ring.Source.Position + Vector3.new(0, ring.Height / 2 - 0.05, 0))
+				* CFrame.Angles(0, index * 2 * math.pi / segments, 0) * CFrame.new(0, 0, ring.Radius)
+			piece.Color = ring.Color
+			piece.Material = Enum.Material.Metal
+			piece.TopSurface = Enum.SurfaceType.Smooth
+			piece.BottomSurface = Enum.SurfaceType.Smooth
+			piece.Parent = plot
 		end
 	end
-	if #nodes == 0 then return end
-
-	local connection
-	connection = RunService.Heartbeat:Connect(function()
-		if not model.Parent then
-			connection:Disconnect()
-			return
-		end
-		local t = os.clock()
-		for _, n in ipairs(nodes) do
-			if not n.Target or not n.Target.Parent then continue end
-			local motion
-			if n.Mode == "spin" then
-				motion = CFrame.Angles(0, t * n.Speed * 2, 0)
-			elseif n.Mode == "swing" then
-				motion = CFrame.Angles(0, math.sin(t * n.Speed * 1.5 + n.Phase) * math.rad(25), 0)
-			elseif n.Mode == "slide" then
-				motion = CFrame.new(0, math.sin(t * n.Speed * 2 + n.Phase) * 0.65, 0)
-			else
-				motion = CFrame.new(math.cos(t * n.Speed + n.Phase) * 0.35, math.sin(t * n.Speed + n.Phase) * 0.35, 0)
-			end
-			if n.IsBone then
-				n.Target.Transform = n.Origin * motion
-			elseif n.Motor then
-				-- Parts joined by Motor6D: drive C0 instead of CFrame,
-				-- otherwise the physics engine overrides our CFrame.
-				n.Motor.C0 = n.MotorC0 * motion
-			else
-				n.Target.CFrame = n.Origin * motion
-			end
-		end
-	end)
 end
-
 
 function WorldBuilder.CreateLot(lotIndex, owner)
 	local offsetX = (lotIndex - 1) * Config.LotSpacing
@@ -572,6 +536,12 @@ function WorldBuilder.CreateLot(lotIndex, owner)
 	end
 
 	local plot = template:Clone()
+	-- MachineMotion poses the bones on each client. The model's own clips
+	-- (about 27,000 instances) are not used, so players need not download them.
+	for _, name in ipairs({ "Clips", "InitialPoses", "AnimSaves", "AnimationController" }) do
+		local unused = plot:FindFirstChild(name)
+		if unused then unused:Destroy() end
+	end
 	plot.Name = string.format("Lot_%02d", lotIndex)
 
 	-- The world map and factory lot share the same 4.5x Roblox scale.
@@ -663,8 +633,7 @@ function WorldBuilder.CreateLot(lotIndex, owner)
 		prompt.Parent = leverBase
 
 		-- Wire lever swing animation: move anim_lever_swing into the
-		-- wrapper and re-chain the shaft/knob Motor6Ds through it so
-		-- driveAnimNodes makes the lever oscillate.
+		-- wrapper and re-chain the shaft/knob Motor6Ds through it.
 		local leverPivot = plot:FindFirstChild("anim_lever_swing", true)
 		if leverPivot and leverPivot:IsA("BasePart") then
 			leverPivot.Parent = leverWrapper
@@ -863,13 +832,7 @@ function WorldBuilder.CreateLot(lotIndex, owner)
 			Color3.fromRGB(100, 225, 255), Vector3.new(0, 6, 0), 320)
 	end
 
-	-- Start every animation clip embedded in the imported GLB. If Studio
-	-- cannot register those temporary clips, fall back to procedural Bone
-	-- motion so the machinery never appears dead.
-	task.defer(function()
-		local played = playRigClips(plot)
-		if played == 0 then driveAnimNodes(plot) end
-	end)
+	layShaftCollar(plot)
 
 	return plot
 end
