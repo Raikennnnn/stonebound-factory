@@ -9,6 +9,9 @@ local function part(parent, name, size, position, color, material)
 	object.Size = size
 	object.Position = position
 	object.Anchored = true
+	object.CanCollide = true
+	object.CanQuery = true
+	object.CanTouch = true
 	object.Color = color
 	object.Material = material or Enum.Material.SmoothPlastic
 	object.TopSurface = Enum.SurfaceType.Smooth
@@ -49,6 +52,8 @@ local function machine(parent, name, position, color, accent, title)
 	model.Name = name
 	model.Parent = parent
 	local body = part(model, "Body", Vector3.new(14, 7, 12), position, color, Enum.Material.Metal)
+	-- Close the gap beneath the machine so players cannot walk through its frame.
+	part(model, "SolidFoundation", Vector3.new(14, 1, 12), position + Vector3.new(0, -3.5, 0), color, Enum.Material.Metal)
 	part(model, "Cap", Vector3.new(16, 1, 14), position + Vector3.new(0, 4, 0), accent, Enum.Material.Metal)
 	local screen = part(model, "StatusLight", Vector3.new(6, 1, 0.4), position + Vector3.new(0, 1.2, -6.15), Color3.fromRGB(80, 245, 255), Enum.Material.Neon)
 	part(model, "LegA", Vector3.new(2, 2, 2), position + Vector3.new(-5, -4, -4), accent, Enum.Material.Metal)
@@ -74,18 +79,34 @@ function WorldBuilder.CreateLot(lotIndex, owner)
 	part(plot, "MachinePath", Vector3.new(48, 0.25, 10), Vector3.new(offsetX + 10, 0.15, -16), Color3.fromRGB(190, 125, 70), Enum.Material.Ground)
 	part(plot, "BackWall", Vector3.new(90, 5, 2), Vector3.new(offsetX, 1.5, -34), Color3.fromRGB(45, 90, 120), Enum.Material.Slate)
 
-	local pebble = part(plot, "PebblePlatform", Vector3.new(20, 1, 20), Vector3.new(offsetX - 28, 1, 0), Color3.fromRGB(30, 160, 205), Enum.Material.Neon)
+	-- Simple built-in placeholder platform: no Toolbox model or imported asset required.
+	local platformBase = part(plot, "PebblePlatformBase", Vector3.new(24, 1.5, 24), Vector3.new(offsetX - 28, 0.75, 0), Color3.fromRGB(25, 65, 105), Enum.Material.Metal)
+	local pebble = part(plot, "PebblePlatform", Vector3.new(20, 1, 20), Vector3.new(offsetX - 28, 2, 0), Color3.fromRGB(30, 160, 205), Enum.Material.Neon)
 	glow(pebble, Color3.fromRGB(30, 210, 255), 1.2, 20)
 	label(pebble, "PEBBLE PLATFORM\nCommon → Rare")
+	for _, corner in ipairs({
+		Vector3.new(-9, 2.75, -9),
+		Vector3.new(9, 2.75, -9),
+		Vector3.new(-9, 2.75, 9),
+		Vector3.new(9, 2.75, 9),
+	}) do
+		part(plot, "PlatformSupport", Vector3.new(1.5, 1.5, 1.5), Vector3.new(offsetX - 28, 0, 0) + corner, Color3.fromRGB(70, 190, 235), Enum.Material.Metal)
+	end
 
 	local wheel = part(plot, "RollWheel", Vector3.new(8, 1, 8), Vector3.new(offsetX - 28, 4, 0), Color3.fromRGB(255, 190, 30), Enum.Material.Neon)
 	wheel.Shape = Enum.PartType.Cylinder
 	wheel.CFrame = CFrame.new(wheel.Position) * CFrame.Angles(0, 0, math.rad(90))
 	glow(wheel, Color3.fromRGB(255, 175, 30), 1.5, 14)
 
-	local leverBase = part(plot, "RollLever", Vector3.new(4, 2, 4), Vector3.new(offsetX - 28, 2, 11), Color3.fromRGB(55, 55, 65), Enum.Material.Metal)
-	local leverHandle = part(plot, "Handle", Vector3.new(1, 5, 1), Vector3.new(offsetX - 28, 5.5, 11), Color3.fromRGB(235, 55, 65), Enum.Material.Neon)
+	-- Simple built-in placeholder lever: base, pivot, arm, and rounded grip.
+	local leverBase = part(plot, "RollLever", Vector3.new(4, 2, 4), Vector3.new(offsetX - 28, 3, 11), Color3.fromRGB(55, 55, 65), Enum.Material.Metal)
+	local pivot = part(plot, "LeverPivot", Vector3.new(2.2, 2.2, 2.2), Vector3.new(offsetX - 28, 4.6, 11), Color3.fromRGB(255, 190, 30), Enum.Material.Metal)
+	pivot.Shape = Enum.PartType.Ball
+	local leverHandle = part(plot, "Handle", Vector3.new(1, 5, 1), Vector3.new(offsetX - 28, 6.2, 11), Color3.fromRGB(235, 55, 65), Enum.Material.Neon)
 	leverHandle.CFrame = CFrame.new(leverHandle.Position) * CFrame.Angles(0, 0, math.rad(-25))
+	local grip = part(plot, "LeverGrip", Vector3.new(1.8, 1.8, 1.8), Vector3.new(offsetX - 28 - 1.1, 8.45, 11), Color3.fromRGB(255, 80, 90), Enum.Material.Neon)
+	grip.Shape = Enum.PartType.Ball
+	glow(grip, Color3.fromRGB(255, 60, 70), 1.2, 10)
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = "PullPrompt"
 	prompt.ActionText = "Pull Lever"
