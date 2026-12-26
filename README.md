@@ -1,45 +1,57 @@
+<p align="center">
+  <img src="assets/StoneboundFactoryLogo.png" alt="Stonebound Factory logo" width="420">
+</p>
+
 # Stonebound Factory
 
-First playable vertical slice for **Stonebound Factory** — roll stones, power machines, and build your fortune.
+A factory game for Roblox built around rolling for rare stones. Pull the lever, put your stones in the machines, haul what they make, and spend the money on better odds.
 
-## Prerequisites
+**Status:** in development and not released yet. The core loop is playable from start to finish.
 
-- Roblox Studio with a blank Baseplate experience.
-- Rojo CLI and the Rojo Studio plugin.
+## How it plays
 
-## Run
+1. **Roll.** Pull the lever in your lot. Rolls are free, and each platform shows a stone you can buy or skip.
+2. **Equip.** Put up to three stones in the Extractor. Their traits change how the factory runs.
+3. **Haul.** Stones ride the belt and stack up in a bin. Pick them up in a crate and pour them into the Refinery.
+4. **Sell.** Carry the refined stones to the booth for Credits.
+5. **Upgrade.** Buy more production, more Luck, and up to six roll platforms.
 
-```text
-rojo serve
-```
+## What's in it
 
-In Roblox Studio, connect the Rojo plugin to the running server and press Play. The server creates one owned colorful placeholder lot with a Pebble Platform and wheel, a physical red roll lever, blue production machines, and an Upgrade Board.
+- **66 stones in 11 rarities**, from Cobble Stone (about 1 in 6) to Stonebound Prime (about 1 in 200,000 before Luck). Each roll shows its real odds.
+- **Ten 3D roll cutscenes**, including a meteor strike, a dig, a geyser and a storm. They play for new stones, Epic or better, and special traits. Players can change this in the settings.
+- **Traits that ignore rarity.** A Common can have a great trait and a top-tier stone can have none. Luck raises the chance. There are 12 special traits, such as Midas Touch (x3 Value) and Motherlode (x5 Stones).
+- **Eight mutation types** that raise a stone's price and its effects.
+- **A factory you can watch working**, with moving belts, gears and buckets, stacking bins, and a crate your character holds with both hands.
+- **A full interface:** stone hotbar, inventory, stone index, Extractor window, upgrade menu, and an upgrade board in the world.
 
-The current test build supports one owned lot per server. The lot allocator is reusable for a later expansion to seven lots; raise `Config.MaxLots` only after this loop is proven.
+## How it's built
 
-## Assets
+The server decides every roll, price, purchase and sale. Clients only send requests and draw the result, so changing the client can't create stones or Credits.
 
-- `assets/StoneboundFactoryLogo.png` — transparent game logo for thumbnails, title cards, and the in-game HUD. Upload it through Roblox Studio's Asset Manager before assigning it an image asset ID.
+| Path | What it holds |
+| --- | --- |
+| `src/ReplicatedStorage/Shared/Config.lua` | Stones, odds, traits, prices, and the production formulas shared by the server and the UI |
+| `src/ServerScriptService/Services` | Rolling, player data, upgrades, the stone pipeline, lots, and world building |
+| `src/StarterPlayer/StarterPlayerScripts/UI` | Screens, hotbar, roll reveals, and cutscenes |
+| `src/StarterPlayer/StarterPlayerScripts/FactoryVisuals.client.lua` | Stones on the belts, the bins, and the carried crate |
+| `src/StarterPlayer/StarterPlayerScripts/MachineMotion.client.lua` | Machine animation |
 
-## Current slice
+Most stone models are built in code when the server starts (`StoneModelBuilder.lua`).
 
-- Free server-authoritative Pebble rolls with a short cooldown.
-- Roll result preview with name, rarity, traits, and purchase price.
-- Rolling is triggered by pulling the in-world lever; there is no client roll button.
-- Credits purchase or skip.
-- Three equipped-stone slots.
-- Extractor produces Ore; Refinery converts Ore into Credits.
-- Profit, Luck, and Yield traits affect the loop.
-- One factory production upgrade.
-- Upgrade GUI with the factory upgrade and five future platform slots.
-- Compact button-only navigation rail; Roll, Stones, Factory, Upgrades, and Index open as small overlays so the lot remains visible.
-- No DataStore yet; progress resets between server sessions until the loop is proven.
+## Working on it
 
-## Studio test checklist
+This repo holds the scripts. The map, the machine models and a few stone models live in the Roblox place file, which isn't included, so the repo doesn't run as a full game by itself.
 
-1. Join a test server.
-2. Walk to the red lever in your lot and hold the prompt to pull it.
-3. Buy the result, then equip it from the inventory list.
-4. Watch Ore and Credits change as the Extractor and Refinery run.
-5. Press **Upgrade Factory** once the upgrade cost is affordable.
-6. Attempt rapid or invalid requests; the server owns all rolls, prices, inventory, and currency.
+With access to the place:
+
+1. Install [Rokit](https://github.com/rojo-rbx/rokit) and run `rokit install` to get Rojo.
+2. Run `rojo serve`.
+3. Open the place in Roblox Studio and connect the Rojo plugin. Read its change list before accepting. It shouldn't delete anything.
+
+## Known limits
+
+- Progress isn't saved yet. It resets when you leave.
+- Each server has one lot (`Config.MaxLots`).
+- Phones haven't been tested yet.
+- Prices and earnings for the higher rarities still need balancing.
