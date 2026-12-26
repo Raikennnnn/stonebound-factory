@@ -68,6 +68,11 @@ function ProgressionService.UpgradeFactory(player)
 	if not profile then
 		return { Ok = false, Message = "Player data is not ready." }
 	end
+	-- The Extractor stays off until the starter stone is equipped, so spending
+	-- the starting Credits here first would leave a new player with no income.
+	if not profile.StarterStonePurchased then
+		return { Ok = false, Message = "Pull the lever and buy your Cobble Stone first." }
+	end
 	local cost = ProgressionService.GetUpgradeCost(player)
 	if not PlayerDataService.TrySpendCredits(player, cost) then
 		return { Ok = false, Message = string.format("Need %d Credits for the next factory upgrade.", cost) }

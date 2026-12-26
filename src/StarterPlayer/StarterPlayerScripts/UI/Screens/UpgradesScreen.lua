@@ -89,8 +89,11 @@ function UpgradesScreen.New(parent)
 		local snapshot = StateStore.Snapshot
 		local cost = StateStore.UpgradeCost
 		local level = snapshot.FactoryLevel or 1
-		factoryDetail.Text = string.format("Level %d → %d  •  Cost: %d Credits", level, level + 1, cost)
-		UIKit.SetEnabled(factoryButton, (snapshot.Credits or 0) >= cost)
+		local hasStarter = snapshot.StarterStonePurchased == true
+		factoryDetail.Text = hasStarter
+			and string.format("Level %d → %d  •  Cost: %d Credits", level, level + 1, cost)
+			or "Pull the lever and buy your Cobble Stone first"
+		UIKit.SetEnabled(factoryButton, hasStarter and (snapshot.Credits or 0) >= cost)
 
 		for _, child in ipairs(platformScroller:GetChildren()) do
 			if child:IsA("Frame") then

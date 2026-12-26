@@ -100,7 +100,8 @@ function FactoryScreen.New(parent)
 		local mult = levelMultiplier(level)
 		local nextMult = levelMultiplier(level + 1)
 		local cost = StateStore.UpgradeCost
-		local affordable = (snapshot.Credits or 0) >= cost
+		local hasStarter = snapshot.StarterStonePurchased == true
+		local canUpgrade = hasStarter and (snapshot.Credits or 0) >= cost
 
 		for _, child in ipairs(extractorStats:GetChildren()) do
 			if child:IsA("Frame") then
@@ -127,11 +128,13 @@ function FactoryScreen.New(parent)
 		statRow(refineryStats, "Input → Output", "Ore → Credits", nil, 4)
 		statRow(refineryStats, "Profit bonus", string.format("+%d%%", totals.Profit), nil, 5)
 
-		local costText = string.format("Shared upgrade cost: %d Credits", cost)
+		local costText = hasStarter
+			and string.format("Shared upgrade cost: %d Credits", cost)
+			or "Buy your Cobble Stone first"
 		extractorCost.Text = costText
 		refineryCost.Text = costText
-		UIKit.SetEnabled(extractorUpgrade, affordable)
-		UIKit.SetEnabled(refineryUpgrade, affordable)
+		UIKit.SetEnabled(extractorUpgrade, canUpgrade)
+		UIKit.SetEnabled(refineryUpgrade, canUpgrade)
 	end
 
 	screen:Refresh()
