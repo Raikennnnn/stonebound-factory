@@ -1,60 +1,206 @@
 local Config = {}
 
 Config.MaxLots = 1
-Config.LotSpacing = 110
+Config.LotSpacing = 220
 Config.RollCooldown = 3
-Config.StartingCredits = 100
+Config.StartingCredits = 300
+Config.StartingLuck = 1
 Config.StartingOre = 0
 Config.StartingShards = 0
+Config.MaxEquipmentSlots = 3
+Config.MaxRollPlatforms = 6
 
+-- Baseline full-pool weights at exactly 1% starting Luck.
 Config.Rarities = {
-	{ Name = "Common", Weight = 600, Color = Color3.fromRGB(190, 190, 190), Price = 15 },
-	{ Name = "Uncommon", Weight = 260, Color = Color3.fromRGB(95, 220, 125), Price = 35 },
-	{ Name = "Rare", Weight = 110, Color = Color3.fromRGB(85, 160, 255), Price = 75 },
-	{ Name = "Epic", Weight = 30, Color = Color3.fromRGB(190, 100, 255), Price = 150 },
+	{ Name = "Common", Tier = 1, Weight = 69.790628116, Color = Color3.fromRGB(190, 190, 190) },
+	{ Name = "Rare", Tier = 2, Weight = 20.139581256, Color = Color3.fromRGB(80, 155, 255) },
+	{ Name = "Epic", Tier = 3, Weight = 7.048853440, Color = Color3.fromRGB(190, 90, 255) },
+	{ Name = "Legendary", Tier = 4, Weight = 2.013958126, Color = Color3.fromRGB(255, 170, 35) },
+	{ Name = "Mythical", Tier = 5, Weight = 0.604187438, Color = Color3.fromRGB(255, 70, 160) },
+	{ Name = "Secret", Tier = 6, Weight = 0.201395813, Color = Color3.fromRGB(85, 35, 120) },
+	{ Name = "Godly", Tier = 7, Weight = 0.100697906, Color = Color3.fromRGB(255, 240, 120) },
+	{ Name = "Arcane", Tier = 8, Weight = 0.060418744, Color = Color3.fromRGB(80, 255, 220) },
+	{ Name = "Clockwork", Tier = 9, Weight = 0.025174477, Color = Color3.fromRGB(205, 125, 45) },
+	{ Name = "Runeforged", Tier = 10, Weight = 0.010069791, Color = Color3.fromRGB(255, 65, 45) },
+	{ Name = "Aetherbound", Tier = 11, Weight = 0.005034895, Color = Color3.fromRGB(145, 225, 255) },
 }
 
-Config.Traits = {
-	Profit = { Min = 1, Max = 8, Suffix = "% Profit" },
-	Luck = { Min = 1, Max = 6, Suffix = "% Luck" },
-	Yield = { Min = 1, Max = 10, Suffix = "% Yield" },
+Config.Stones = {
+	{ Id = "CobbleStone", Name = "Cobble Stone", Rarity = "Common", Chance = 16.749750748, BasePrice = 150 },
+	{ Id = "RiverPebble", Name = "River Pebble", Rarity = "Common", Chance = 14.656031904, BasePrice = 200 },
+	{ Id = "CoalChunk", Name = "Coal Chunk", Rarity = "Common", Chance = 12.562313061, BasePrice = 250 },
+	{ Id = "CopperNodule", Name = "Copper Nodule", Rarity = "Common", Chance = 10.468594217, BasePrice = 300 },
+	{ Id = "SlateShard", Name = "Slate Shard", Rarity = "Common", Chance = 8.374875374, BasePrice = 400 },
+	{ Id = "Ironstone", Name = "Ironstone", Rarity = "Common", Chance = 6.979062812, BasePrice = 500 },
+
+	{ Id = "BlueQuartz", Name = "Blue Quartz", Rarity = "Rare", Chance = 4.833499501, BasePrice = 900 },
+	{ Id = "MossAgate", Name = "Moss Agate", Rarity = "Rare", Chance = 4.229312064, BasePrice = 1200 },
+	{ Id = "AmberGearstone", Name = "Amber Gearstone", Rarity = "Rare", Chance = 3.625124626, BasePrice = 1600 },
+	{ Id = "SilverGeode", Name = "Silver Geode", Rarity = "Rare", Chance = 3.020937188, BasePrice = 2100 },
+	{ Id = "SteamOpal", Name = "Steam Opal", Rarity = "Rare", Chance = 2.416749751, BasePrice = 2800 },
+	{ Id = "CobaltCrystal", Name = "Cobalt Crystal", Rarity = "Rare", Chance = 2.013958126, BasePrice = 3600 },
+
+	{ Id = "EmberGeode", Name = "Ember Geode", Rarity = "Epic", Chance = 1.691724826, BasePrice = 7500 },
+	{ Id = "FrostCrystal", Name = "Frost Crystal", Rarity = "Epic", Chance = 1.480259222, BasePrice = 10000 },
+	{ Id = "Stormglass", Name = "Stormglass", Rarity = "Epic", Chance = 1.268793619, BasePrice = 14000 },
+	{ Id = "RunedGranite", Name = "Runed Granite", Rarity = "Epic", Chance = 1.057328016, BasePrice = 19000 },
+	{ Id = "ManaOre", Name = "Mana Ore", Rarity = "Epic", Chance = 0.845862413, BasePrice = 26000 },
+	{ Id = "BrassheartQuartz", Name = "Brassheart Quartz", Rarity = "Epic", Chance = 0.704885344, BasePrice = 35000 },
+
+	{ Id = "Sunstone", Name = "Sunstone", Rarity = "Legendary", Chance = 0.483349950, BasePrice = 80000 },
+	{ Id = "Moonstone", Name = "Moonstone", Rarity = "Legendary", Chance = 0.422931206, BasePrice = 110000 },
+	{ Id = "DragonforgeOre", Name = "Dragonforge Ore", Rarity = "Legendary", Chance = 0.362512463, BasePrice = 150000 },
+	{ Id = "PhoenixGeode", Name = "Phoenix Geode", Rarity = "Legendary", Chance = 0.302093719, BasePrice = 210000 },
+	{ Id = "Titanstone", Name = "Titanstone", Rarity = "Legendary", Chance = 0.241674975, BasePrice = 290000 },
+	{ Id = "RoyalAetherite", Name = "Royal Aetherite", Rarity = "Legendary", Chance = 0.201395813, BasePrice = 400000 },
+
+	{ Id = "LeviathanPearlstone", Name = "Leviathan Pearlstone", Rarity = "Mythical", Chance = 0.145004985, BasePrice = 1000000 },
+	{ Id = "WorldrootEmerald", Name = "Worldroot Emerald", Rarity = "Mythical", Chance = 0.126879362, BasePrice = 1400000 },
+	{ Id = "OracleOpal", Name = "Oracle Opal", Rarity = "Mythical", Chance = 0.108753739, BasePrice = 2000000 },
+	{ Id = "AstralAdamant", Name = "Astral Adamant", Rarity = "Mythical", Chance = 0.090628116, BasePrice = 2800000 },
+	{ Id = "ChimeraCore", Name = "Chimera Core", Rarity = "Mythical", Chance = 0.072502493, BasePrice = 4000000 },
+	{ Id = "CelestialLodestone", Name = "Celestial Lodestone", Rarity = "Mythical", Chance = 0.060418744, BasePrice = 5600000 },
+
+	{ Id = "WhisperingVoidstone", Name = "Whispering Voidstone", Rarity = "Secret", Chance = 0.048334995, BasePrice = 15000000 },
+	{ Id = "HiddenGearheart", Name = "Hidden Gearheart", Rarity = "Secret", Chance = 0.042293121, BasePrice = 22000000 },
+	{ Id = "PhantomPrism", Name = "Phantom Prism", Rarity = "Secret", Chance = 0.036251246, BasePrice = 32000000 },
+	{ Id = "EclipseFragment", Name = "Eclipse Fragment", Rarity = "Secret", Chance = 0.030209372, BasePrice = 46000000 },
+	{ Id = "ForbiddenLodestone", Name = "Forbidden Lodestone", Rarity = "Secret", Chance = 0.024167498, BasePrice = 68000000 },
+	{ Id = "SilentSingularity", Name = "Silent Singularity", Rarity = "Secret", Chance = 0.020139581, BasePrice = 100000000 },
+
+	{ Id = "SeraphicSunCore", Name = "Seraphic Sun Core", Rarity = "Godly", Chance = 0.024167498, BasePrice = 300000000 },
+	{ Id = "DivineGearstone", Name = "Divine Gearstone", Rarity = "Godly", Chance = 0.021146560, BasePrice = 450000000 },
+	{ Id = "HeavenforgedCrystal", Name = "Heavenforged Crystal", Rarity = "Godly", Chance = 0.018125623, BasePrice = 675000000 },
+	{ Id = "CreatorKeystone", Name = "Creator Keystone", Rarity = "Godly", Chance = 0.015104686, BasePrice = 1000000000 },
+	{ Id = "OmniscientOpal", Name = "Omniscient Opal", Rarity = "Godly", Chance = 0.012083749, BasePrice = 1500000000 },
+	{ Id = "ThroneheartAetherite", Name = "Throneheart Aetherite", Rarity = "Godly", Chance = 0.010069791, BasePrice = 2250000000 },
+
+	{ Id = "ChronomancerQuartz", Name = "Chronomancer Quartz", Rarity = "Arcane", Chance = 0.014500499, BasePrice = 7500000000 },
+	{ Id = "SpellboundCogstone", Name = "Spellbound Cogstone", Rarity = "Arcane", Chance = 0.012687936, BasePrice = 11000000000 },
+	{ Id = "MysticAetherite", Name = "Mystic Aetherite", Rarity = "Arcane", Chance = 0.010875374, BasePrice = 16500000000 },
+	{ Id = "AlchemistStarstone", Name = "Alchemist Starstone", Rarity = "Arcane", Chance = 0.009062812, BasePrice = 25000000000 },
+	{ Id = "EnchantedBrassCore", Name = "Enchanted Brass Core", Rarity = "Arcane", Chance = 0.007250249, BasePrice = 37500000000 },
+	{ Id = "SorcererSteamglass", Name = "Sorcerer Steamglass", Rarity = "Arcane", Chance = 0.006041874, BasePrice = 56000000000 },
+
+	{ Id = "SovereignCogstone", Name = "Sovereign Cogstone", Rarity = "Clockwork", Chance = 0.006041874, BasePrice = 200000000000 },
+	{ Id = "BrassTimecore", Name = "Brass Timecore", Rarity = "Clockwork", Chance = 0.005286640, BasePrice = 300000000000 },
+	{ Id = "PendulumPrism", Name = "Pendulum Prism", Rarity = "Clockwork", Chance = 0.004531406, BasePrice = 450000000000 },
+	{ Id = "SteamheartOre", Name = "Steamheart Ore", Rarity = "Clockwork", Chance = 0.003776171, BasePrice = 675000000000 },
+	{ Id = "AutomatonSoulstone", Name = "Automaton Soulstone", Rarity = "Clockwork", Chance = 0.003020937, BasePrice = 1000000000000 },
+	{ Id = "GrandmasterGeargem", Name = "Grandmaster Geargem", Rarity = "Clockwork", Chance = 0.002517448, BasePrice = 1500000000000 },
+
+	{ Id = "EmberRuneCore", Name = "Ember Rune Core", Rarity = "Runeforged", Chance = 0.002416750, BasePrice = 6000000000000 },
+	{ Id = "FrostRuneCrystal", Name = "Frost Rune Crystal", Rarity = "Runeforged", Chance = 0.002114656, BasePrice = 9000000000000 },
+	{ Id = "StormScribedStone", Name = "Storm-Scribed Stone", Rarity = "Runeforged", Chance = 0.001812562, BasePrice = 14000000000000 },
+	{ Id = "BloodironGlyphstone", Name = "Bloodiron Glyphstone", Rarity = "Runeforged", Chance = 0.001510469, BasePrice = 21000000000000 },
+	{ Id = "ElderRuneheart", Name = "Elder Runeheart", Rarity = "Runeforged", Chance = 0.001208375, BasePrice = 32000000000000 },
+	{ Id = "RuneforgeNexus", Name = "Runeforge Nexus", Rarity = "Runeforged", Chance = 0.001006979, BasePrice = 48000000000000 },
+
+	{ Id = "AetherCrownstone", Name = "Aether Crownstone", Rarity = "Aetherbound", Chance = 0.001208375, BasePrice = 200000000000000 },
+	{ Id = "InfiniteSkycore", Name = "Infinite Skycore", Rarity = "Aetherbound", Chance = 0.001057328, BasePrice = 320000000000000 },
+	{ Id = "CelestialEngineHeart", Name = "Celestial Engine Heart", Rarity = "Aetherbound", Chance = 0.000906281, BasePrice = 500000000000000 },
+	{ Id = "StarfurnaceCrystal", Name = "Starfurnace Crystal", Rarity = "Aetherbound", Chance = 0.000755234, BasePrice = 800000000000000 },
+	{ Id = "EternityGearstone", Name = "Eternity Gearstone", Rarity = "Aetherbound", Chance = 0.000604187, BasePrice = 1250000000000000 },
+	{ Id = "StoneboundPrime", Name = "Stonebound Prime", Rarity = "Aetherbound", Chance = 0.000503490, BasePrice = 2000000000000000 },
 }
+
+-- Compatibility alias for the existing Index screen.
+Config.PebbleStones = Config.Stones
 
 Config.Platforms = {
-	{ Id = "Pebble", Name = "Pebble Platform", Description = "Common to Rare stones", MinRarity = "Common", MaxRarity = "Rare", UnlockCost = 0, RequiredLevel = 1 },
-	{ Id = "Crystal", Name = "Crystal Platform", Description = "Rare to Epic stones", MinRarity = "Rare", MaxRarity = "Epic", UnlockCost = 250, RequiredLevel = 2 },
-	{ Id = "Ancient", Name = "Ancient Platform", Description = "Epic discoveries", MinRarity = "Epic", MaxRarity = "Epic", UnlockCost = 600, RequiredLevel = 3 },
-	{ Id = "Magma", Name = "Magma Platform", Description = "Volcanic stone discoveries", UnlockCost = 1200, RequiredLevel = 4 },
-	{ Id = "Celestial", Name = "Celestial Platform", Description = "Stones from the upper sky", UnlockCost = 2500, RequiredLevel = 5 },
-	{ Id = "Void", Name = "Void Platform", Description = "The rarest discoveries", UnlockCost = 5000, RequiredLevel = 6 },
+	{ Id = "Platform1", Name = "Roll Platform 1", Description = "Starting Common + Rare pool", UnlockCost = 0, RequiredLevel = 1, MaxRarity = "Rare" },
+	{ Id = "Platform2", Name = "Roll Platform 2", Description = "Additional independent result", UnlockCost = 2500, RequiredLevel = 1, MaxRarity = "Rare" },
+	{ Id = "Platform3", Name = "Roll Platform 3", Description = "Additional independent result", UnlockCost = 100000, RequiredLevel = 1, MaxRarity = "Rare" },
+	{ Id = "Platform4", Name = "Roll Platform 4", Description = "Additional independent result", UnlockCost = 10000000, RequiredLevel = 1, MaxRarity = "Rare" },
+	{ Id = "Platform5", Name = "Roll Platform 5", Description = "Additional independent result", UnlockCost = 2000000000, RequiredLevel = 1, MaxRarity = "Rare" },
+	{ Id = "Platform6", Name = "Roll Platform 6", Description = "Additional independent result", UnlockCost = 1000000000000, RequiredLevel = 1, MaxRarity = "Rare" },
 }
 
-Config.PebbleStones = {
-	{ Id = "RiverPebble", Name = "River Pebble", Rarity = "Common", TraitBias = "Yield" },
-	{ Id = "IronNodule", Name = "Iron Nodule", Rarity = "Common", TraitBias = "Profit" },
-	{ Id = "Glowstone", Name = "Glowstone", Rarity = "Uncommon", TraitBias = "Luck" },
-	{ Id = "MossAgate", Name = "Moss Agate", Rarity = "Uncommon", TraitBias = "Yield" },
-	{ Id = "BlueQuartz", Name = "Blue Quartz", Rarity = "Rare", TraitBias = "Profit" },
-	{ Id = "StarShard", Name = "Star Shard", Rarity = "Epic", TraitBias = "Luck" },
+Config.TraitOrder = { "Profit", "Luck", "ProductionSpeed", "Yield", "MutationChance", "TraitCopyChance" }
+Config.Traits = {
+	Profit = { Name = "Profit", Assignment = "Refinery", Suffix = "% Profit", Values = { 5, 8, 12, 18, 28, 45 } },
+	Luck = { Name = "Luck", Assignment = "Global", Suffix = "x Luck", Values = { 1.10, 1.25, 1.50, 2.00, 3.00, 5.00 } },
+	ProductionSpeed = { Name = "Production Speed", Assignment = "Extractor", Suffix = "% Speed", Values = { 5, 8, 12, 18, 28, 45 } },
+	Yield = { Name = "Ore Yield", Assignment = "Extractor", Suffix = "% Yield", Values = { 5, 8, 12, 18, 28, 45 } },
+	MutationChance = { Name = "Gold Mutation Chance", Assignment = "Extractor", Suffix = "% Gold Chance", Values = { 5, 8, 12, 18, 28, 45 } },
+	TraitCopyChance = { Name = "Trait-Copy Chance", Assignment = "Global", Suffix = "% Copy Chance", Values = { 3, 5, 8, 12, 18, 30 } },
+}
+Config.TraitClasses = {
+	{ Name = "Basic", Weight = 45, PriceFactor = 1.5 },
+	{ Name = "Standard", Weight = 27, PriceFactor = 2 },
+	{ Name = "Good", Weight = 15, PriceFactor = 3 },
+	{ Name = "Exceptional", Weight = 8, PriceFactor = 5 },
+	{ Name = "Unique", Weight = 4, PriceFactor = 8, IsUnique = true },
+	{ Name = "Godlike", Weight = 1, PriceFactor = 15 },
+}
+Config.Mutations = {
+	{ Name = "None", Weight = 84, PriceFactor = 1, EffectFactor = 1 },
+	{ Name = "Polished", Weight = 8, PriceFactor = 1.5, EffectFactor = 1.10 },
+	{ Name = "Steam-Charged", Weight = 4.5, PriceFactor = 2, EffectFactor = 1.20 },
+	{ Name = "Gold", Weight = 2.5, PriceFactor = 4, EffectFactor = 1.50 },
+	{ Name = "Arcane", Weight = 0.6, PriceFactor = 7, EffectFactor = 1.85 },
+	{ Name = "Clockwork", Weight = 0.25, PriceFactor = 12, EffectFactor = 2.25 },
+	{ Name = "Runeforged", Weight = 0.1, PriceFactor = 20, EffectFactor = 3 },
+	{ Name = "Aetherbound", Weight = 0.05, PriceFactor = 35, EffectFactor = 4 },
 }
 
-Config.Machines = {
-	Extractor = { OrePerTick = 2, TickSeconds = 4 },
-	Refinery = { OrePerTick = 2, CreditsPerTick = 12, TickSeconds = 4 },
+Config.MaterialStones = {
+	Basic = { Id = "Basic", Name = "Basic Stone", Value = 3, Color = Color3.fromRGB(115, 120, 130), Material = Enum.Material.Slate },
+	Gold = { Id = "Gold", Name = "Gold Material Stone", Value = 9, Color = Color3.fromRGB(235, 185, 55), Material = Enum.Material.Metal },
 }
-
+Config.Extractor = {
+	Interval = 10,
+	MinInterval = 3,
+	StonesPerCycle = 1,
+	ConveyorCapacity = 6,
+	BeltTravelSeconds = 2.2,
+}
+Config.RefineryQueue = {
+	SecondsPerStone = 2,
+	MaxQueue = 24,
+	OutputCapacity = 24,
+}
 Config.FactoryUpgrade = {
-	BaseCost = 125,
+	BaseCost = 100,
 	ProductionMultiplier = 0.25,
 }
+-- Legacy display values retained for the existing UI modules.
+Config.Machines = {
+	Extractor = { OrePerTick = 0.1, TickSeconds = 1 },
+	Refinery = { OrePerTick = 1, CreditsPerTick = 3, TickSeconds = 2 },
+}
+
+local rarityByName = {}
+for _, rarity in ipairs(Config.Rarities) do
+	rarityByName[rarity.Name] = rarity
+end
+local stoneById = {}
+for _, stone in ipairs(Config.Stones) do
+	stoneById[stone.Id] = stone
+end
 
 function Config.GetRarity(name)
-	for _, rarity in ipairs(Config.Rarities) do
-		if rarity.Name == name then
-			return rarity
+	return rarityByName[name] or Config.Rarities[1]
+end
+
+function Config.GetStone(id)
+	return stoneById[id]
+end
+
+function Config.GetMaterialStone(id)
+	return Config.MaterialStones[id] or Config.MaterialStones.Basic
+end
+
+function Config.GetPlatform(indexOrId)
+	if type(indexOrId) == "number" then
+		return Config.Platforms[indexOrId]
+	end
+	for _, platform in ipairs(Config.Platforms) do
+		if platform.Id == indexOrId then
+			return platform
 		end
 	end
-	return Config.Rarities[1]
+	return nil
 end
 
 return Config

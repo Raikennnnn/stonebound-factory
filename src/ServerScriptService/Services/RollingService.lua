@@ -11,121 +11,311 @@ function RollingService.Init(dataService)
 	PlayerDataService = dataService
 end
 
-	local function chooseRarity(luck, minRarity, maxRarity)
-	local minIndex = 1
-	local maxIndex = #Config.Rarities
-	for index, rarity in ipairs(Config.Rarities) do
-		if rarity.Name == minRarity then
-			minIndex = index
-		end
-		if rarity.Name == maxRarity then
-			maxIndex = index
-		end
-	end
+local function weightedChoice(entries, getWeight)
 	local total = 0
-	for index, rarity in ipairs(Config.Rarities) do
-		if index >= minIndex and index <= maxIndex then
-			local weight = rarity.Weight
-			if rarity.Name == "Rare" or rarity.Name == "Epic" then
-				weight *= 1 + luck / 100
-			end
-			total += weight
-		end
+	for index, entry in ipairs(entries) do
+		local weight = math.max(0, getWeight(entry, index) or 0)
+		total += weight
+	end
+	if total <= 0 then
+		return entries[1]
 	end
 	local roll = rng:NextNumber(0, total)
 	local cursor = 0
-	for index, rarity in ipairs(Config.Rarities) do
-		if index < minIndex or index > maxIndex then
-			continue
-		end
-		local weight = rarity.Weight
-		if rarity.Name == "Rare" or rarity.Name == "Epic" then
-			weight *= 1 + luck / 100
-		end
-		cursor += weight
+	for index, entry in ipairs(entries) do
+		cursor += math.max(0, getWeight(entry, index) or 0)
 		if roll <= cursor then
-			return rarity
+			return entry
 		end
 	end
-	return Config.Rarities[1]
+	return entries[#entries]
 end
 
-local function chooseStone(rarity)
+local function luckRatio(luck)
+	return (1 + math.max(0, luck) / 100) / (1 + Config.StartingLuck / 100)
+end
+
+local function chooseStone(luck, platform)
+	local maxTier = Config.GetRarity(platform.MaxRarity or "Aetherbound").Tier
 	local choices = {}
-	for _, stone in ipairs(Config.PebbleStones) do
-		if stone.Rarity == rarity.Name then
+	for _, stone in ipairs(Config.Stones) do
+		if Config.GetRarity(stone.Rarity).Tier <= maxTier then
 			table.insert(choices, stone)
 		end
 	end
-	if #choices == 0 then
-		for _, stone in ipairs(Config.PebbleStones) do
-			if stone.Rarity == "Common" then
-				table.insert(choices, stone)
-			end
+	local ratio = luckRatio(luck)
+	return weightedChoice(choices, function(stone)
+		local tier = Config.GetRarity(stone.Rarity).Tier
+		return stone.Chance * (ratio ^ math.max(0, tier - 1))
+	end)
+end
+
+local function chooseMutation(luck)
+	local ratio = luckRatio(luck)
+	return weightedChoice(Config.Mutations, function(mutation, index)
+		return mutation.Weight * (ratio ^ math.max(0, index - 1))
+	end)
+end
+
+local function chooseTraitClass(luck)
+	local ratio = luckRatio(luck)
+	return weightedChoice(Config.TraitClasses, function(class, index)
+		return class.Weight * (ratio ^ math.max(0, index - 1))
+	end)
+end
+
+local function chooseTraitCount(luck)
+	local ratio = luckRatio(luck)
+	local threeChance = math.clamp(0.02 * ratio ^ 4, 0.02, 0.20)
+	local twoChance = math.clamp(0.15 * ratio ^ 2, 0.15, 0.55)
+	local roll = rng:NextNumber()
+	if roll < threeChance then
+		return 3
+	elseif roll < threeChance + twoChance then
+		return 2
+	end
+	return 1
+end
+
+local function formatTraitValue(traitId, value)
+	if traitId == "Luck" then
+		return string.format("%.2fx Luck", value)
+	end
+	return string.format("+%g%s", value, Config.Traits[traitId].Suffix)
+end
+
+local function makeTrait(traitId, class, mutation)
+	local definition = Config.Traits[traitId]
+	local classIndex = table.find(Config.TraitClasses, class) or 1
+	local baseValue = definition.Values[classIndex]
+	local effectFactor = mutation.EffectFactor or 1
+	local value
+	if traitId == "Luck" then
+		value = 1 + (baseValue - 1) * effectFactor
+		value = math.floor(value * 100 + 0.5) / 100
+	else
+		value = math.floor(baseValue * effectFactor * 10 + 0.5) / 10
+	end
+	return {
+		Name = traitId,
+		DisplayName = definition.Name,
+		Value = value,
+		Text = string.format("%s • %s", class.Name, formatTraitValue(traitId, value)),
+		Class = class.Name,
+		PriceFactor = class.PriceFactor,
+		Assignment = definition.Assignment,
+		IsUnique = class.IsUnique == true,
+	}
+end
+
+local function preferredAssignment(traits)
+	for _, trait in ipairs(traits) do
+		if trait.Assignment == "Refinery" then
+			return "Refinery"
+		elseif trait.Assignment == "Extractor" then
+			return "Extractor"
 		end
 	end
-	return choices[rng:NextInteger(1, #choices)]
+	return "Global"
 end
 
-local function makeTrait(name, value)
-	local definition = Config.Traits[name]
-	return { Name = name, Value = value, Text = string.format("+%d%s", value, definition.Suffix) }
+local function roundClean(value)
+	local step
+	if value <= 1000 then
+		step = 50
+	elseif value <= 10000 then
+		step = 100
+	elseif value <= 100000 then
+		step = 500
+	elseif value <= 1000000 then
+		step = 5000
+	elseif value <= 100000000 then
+		step = 50000
+	elseif value <= 10000000000 then
+		step = 1000000
+	else
+		local magnitude = 10 ^ math.max(1, math.floor(math.log10(value)) - 3)
+		step = magnitude
+	end
+	return math.ceil(value / step) * step
 end
 
-function RollingService.Roll(player)
-	if not PlayerDataService.Get(player) then
+local function calculatePrice(basePrice, mutation, traits)
+	local enhancement = 1 + ((mutation.PriceFactor or 1) - 1)
+	local hasUnique = false
+	for _, trait in ipairs(traits) do
+		enhancement += (trait.PriceFactor or 1) - 1
+		hasUnique = hasUnique or trait.IsUnique == true
+	end
+	local raw = basePrice * enhancement
+	if mutation.Name ~= "None" and #traits > 0 then
+		raw *= 1.10
+	end
+	if #traits >= 3 then
+		raw *= 1.35
+	elseif #traits == 2 then
+		raw *= 1.15
+	end
+	if hasUnique then
+		raw *= 1.25
+	end
+	return roundClean(raw)
+end
+
+local function tutorialResult(platformNumber)
+	local mutation = Config.Mutations[1]
+	local class = Config.TraitClasses[1]
+	local trait = {
+		Name = "MutationChance",
+		DisplayName = "Gold Mutation Chance",
+		Value = 5,
+		Text = "Basic • +5% Gold Chance",
+		Class = "Basic",
+		PriceFactor = 1.5,
+		Assignment = "Extractor",
+		IsUnique = false,
+	}
+	return {
+		Id = "CobbleStone",
+		Name = "Cobble Stone",
+		DisplayName = "Cobble Stone",
+		Rarity = "Common",
+		Mutation = "None",
+		MutationEffectFactor = mutation.EffectFactor,
+		Traits = { trait },
+		BasePrice = 150,
+		Price = 250,
+		PreferredAssignment = "Extractor",
+		PlatformNumber = platformNumber,
+		IsTutorial = true,
+	}
+end
+
+local function randomResult(player, platformNumber)
+	local luck = PlayerDataService.GetPlayerLuck(player)
+	local platform = Config.GetPlatform(platformNumber) or Config.Platforms[1]
+	local base = chooseStone(luck, platform)
+	local mutation = chooseMutation(luck)
+	local traits = {}
+	local available = table.clone(Config.TraitOrder)
+	for _ = 1, chooseTraitCount(luck) do
+		local pickIndex = rng:NextInteger(1, #available)
+		local traitId = table.remove(available, pickIndex)
+		local class = chooseTraitClass(luck)
+		table.insert(traits, makeTrait(traitId, class, mutation))
+	end
+	local displayName = mutation.Name == "None" and base.Name or string.format("%s %s", mutation.Name, base.Name)
+	return {
+		Id = base.Id,
+		Name = base.Name,
+		DisplayName = displayName,
+		Rarity = base.Rarity,
+		Mutation = mutation.Name,
+		MutationEffectFactor = mutation.EffectFactor,
+		Traits = traits,
+		BasePrice = base.BasePrice,
+		Price = calculatePrice(base.BasePrice, mutation, traits),
+		PreferredAssignment = preferredAssignment(traits),
+		PlatformNumber = platformNumber,
+		IsTutorial = false,
+	}
+end
+
+function RollingService.RollAll(player)
+	local profile = PlayerDataService.Get(player)
+	if not profile then
 		return { Ok = false, Message = "Player data is not ready." }
 	end
 	local now = os.clock()
-	local remaining = Config.RollCooldown - (now - (lastRollAt[player] or 0))
+	local remaining = Config.RollCooldown - (now - (lastRollAt[player] or -math.huge))
 	if remaining > 0 then
-		return { Ok = false, Message = string.format("Wait %.1fs before rolling again.", remaining) }
+		return { Ok = false, Message = string.format("Lever recharging: %.1fs", remaining) }
 	end
 	lastRollAt[player] = now
-	local totals = PlayerDataService.GetTraitTotals(player)
-	local platform = Config.Platforms[1]
-	local rarity = chooseRarity(totals.Luck, platform.MinRarity, platform.MaxRarity)
-	local base = chooseStone(rarity)
-	local traits = {}
-	local primary = base.TraitBias
-	local primaryDef = Config.Traits[primary]
-	local primaryValue = rng:NextInteger(primaryDef.Min, primaryDef.Max)
-	table.insert(traits, makeTrait(primary, primaryValue))
-	if rng:NextNumber() < 0.28 then
-		local secondary = primary == "Profit" and "Yield" or "Profit"
-		local secondaryDef = Config.Traits[secondary]
-		table.insert(traits, makeTrait(secondary, rng:NextInteger(secondaryDef.Min, secondaryDef.Max)))
+	pending[player] = {}
+
+	local results = {}
+	local platformCount = math.clamp(profile.PlatformCount or 1, 1, Config.MaxRollPlatforms)
+	for platformNumber = 1, platformCount do
+		local result
+		if platformNumber == 1 and not profile.StarterStonePurchased then
+			result = tutorialResult(platformNumber)
+		else
+			result = randomResult(player, platformNumber)
+		end
+		pending[player][platformNumber] = result
+		table.insert(results, result)
 	end
-	local result = {
-		Id = base.Id,
-		Name = base.Name,
-		Rarity = rarity.Name,
-		Traits = traits,
-		Price = rarity.Price,
+	if not profile.StarterStonePurchased then
+		PlayerDataService.SetTutorialStage(player, 3)
+	end
+	return {
+		Ok = true,
+		Result = results[1],
+		Results = results,
+		Message = string.format("%d stone%s surfaced.", #results, #results == 1 and "" or "s"),
 	}
-	pending[player] = result
-	return { Ok = true, Result = result, Message = "A stone has surfaced." }
 end
 
-function RollingService.Purchase(player)
-	local result = pending[player]
+function RollingService.Roll(player)
+	return RollingService.RollAll(player)
+end
+
+local function firstPendingIndex(player)
+	for index = 1, Config.MaxRollPlatforms do
+		if pending[player] and pending[player][index] then
+			return index
+		end
+	end
+	return nil
+end
+
+function RollingService.Purchase(player, platformNumber)
+	platformNumber = math.floor(tonumber(platformNumber) or (firstPendingIndex(player) or 0))
+	local result = pending[player] and pending[player][platformNumber]
 	if not result then
-		return { Ok = false, Message = "Roll a stone first." }
+		return { Ok = false, Message = "That platform has no pending stone." }
 	end
 	if not PlayerDataService.TrySpendCredits(player, result.Price) then
-		return { Ok = false, Message = "Not enough Credits." }
+		return { Ok = false, Message = string.format("Need %s Credits.", tostring(result.Price)) }
 	end
-	local purchased = PlayerDataService.AddStone(player, table.clone(result))
-	pending[player] = nil
-	return { Ok = true, Stone = purchased, Message = "Stone purchased. Equip it from your inventory." }
+	local purchased = table.clone(result)
+	purchased.Traits = {}
+	for _, trait in ipairs(result.Traits or {}) do
+		table.insert(purchased.Traits, table.clone(trait))
+	end
+	purchased.IsTutorial = nil
+	purchased.PlatformNumber = nil
+	purchased = PlayerDataService.AddStone(player, purchased)
+	pending[player][platformNumber] = nil
+	if result.IsTutorial then
+		PlayerDataService.MarkStarterPurchased(player)
+	end
+	return {
+		Ok = true,
+		Stone = purchased,
+		PlatformNumber = platformNumber,
+		Message = string.format("%s purchased. Open INVENTORY to equip it.", purchased.DisplayName or purchased.Name),
+	}
 end
 
-function RollingService.Skip(player)
-	if not pending[player] then
+function RollingService.Skip(player, platformNumber)
+	local index = math.floor(tonumber(platformNumber) or (firstPendingIndex(player) or 0))
+	if not pending[player] or not pending[player][index] then
 		return { Ok = false, Message = "There is no revealed stone to skip." }
 	end
-	pending[player] = nil
-	return { Ok = true, Message = "Stone skipped." }
+	pending[player][index] = nil
+	return { Ok = true, Message = "Stone skipped.", PlatformNumber = index }
+end
+
+function RollingService.SkipAll(player)
+	local hadPending = pending[player] ~= nil
+	pending[player] = {}
+	return { Ok = hadPending, Message = hadPending and "Previous results expired." or "No pending results." }
+end
+
+function RollingService.GetPending(player)
+	return pending[player]
 end
 
 function RollingService.Clear(player)

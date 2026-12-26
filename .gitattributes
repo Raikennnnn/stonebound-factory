@@ -1,0 +1,3 @@
+# Keep scripts byte-identical to Studio, which uses LF line endings.
+*.lua text eol=lf
+*.luau text eol=lf

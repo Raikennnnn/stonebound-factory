@@ -10,22 +10,24 @@ end
 
 function ProgressionService.GetUpgradeCost(player)
 	local profile = PlayerDataService.Get(player)
-	if not profile then
-		return Config.FactoryUpgrade.BaseCost
-	end
-	return Config.FactoryUpgrade.BaseCost * profile.FactoryLevel
+	local level = profile and profile.FactoryLevel or 1
+	return math.floor(Config.FactoryUpgrade.BaseCost * (1.85 ^ math.max(0, level - 1)) + 0.5)
 end
 
 function ProgressionService.GetPlatformStates(player)
+	local profile = PlayerDataService.Get(player)
+	local count = profile and profile.PlatformCount or 1
 	local states = {}
-	for _, platform in ipairs(Config.Platforms) do
+	for index, platform in ipairs(Config.Platforms) do
 		table.insert(states, {
 			Id = platform.Id,
 			Name = platform.Name,
 			Description = platform.Description,
 			UnlockCost = platform.UnlockCost,
 			RequiredLevel = platform.RequiredLevel,
-			Unlocked = PlayerDataService.IsPlatformUnlocked(player, platform.Id),
+			Unlocked = index <= count,
+			IsNext = index == count + 1,
+			PlatformNumber = index,
 		})
 	end
 	return states
@@ -36,27 +38,29 @@ function ProgressionService.UnlockPlatform(player, platformId)
 	if not profile or type(platformId) ~= "string" then
 		return { Ok = false, Message = "Invalid platform request." }
 	end
-	local platform
-	for _, candidate in ipairs(Config.Platforms) do
-		if candidate.Id == platformId then
-			platform = candidate
-			break
-		end
-	end
+	local platform = Config.GetPlatform(platformId)
 	if not platform then
-		return { Ok = false, Message = "That platform does not exist." }
+		return { Ok = false, Message = "That roll platform does not exist." }
 	end
-	if PlayerDataService.IsPlatformUnlocked(player, platform.Id) then
-		return { Ok = false, Message = "That platform is already unlocked." }
+	local index = table.find(Config.Platforms, platform)
+	if index <= profile.PlatformCount then
+		return { Ok = false, Message = "That platform is already active." }
 	end
-	if profile.FactoryLevel < platform.RequiredLevel then
-		return { Ok = false, Message = string.format("Reach Factory Level %d first.", platform.RequiredLevel) }
+	if index ~= profile.PlatformCount + 1 then
+		return { Ok = false, Message = "Unlock the next platform first." }
 	end
 	if not PlayerDataService.TrySpendCredits(player, platform.UnlockCost) then
-		return { Ok = false, Message = string.format("Need %d Credits to unlock %s.", platform.UnlockCost, platform.Name) }
+		return { Ok = false, Message = string.format("Need %s Credits for platform %d.", tostring(platform.UnlockCost), index) }
 	end
-	PlayerDataService.UnlockPlatform(player, platform.Id)
-	return { Ok = true, Message = string.format("%s unlocked. Its roll platform is ready for a future content pass.", platform.Name) }
+	if not PlayerDataService.UnlockPlatform(player, platform.Id) then
+		PlayerDataService.AddCredits(player, platform.UnlockCost)
+		return { Ok = false, Message = "Could not activate that platform." }
+	end
+	return {
+		Ok = true,
+		Message = string.format("Roll Platform %d activated. Every lever pull now reveals %d independent stones.", index, profile.PlatformCount),
+		PlatformCount = profile.PlatformCount,
+	}
 end
 
 function ProgressionService.UpgradeFactory(player)
@@ -66,10 +70,13 @@ function ProgressionService.UpgradeFactory(player)
 	end
 	local cost = ProgressionService.GetUpgradeCost(player)
 	if not PlayerDataService.TrySpendCredits(player, cost) then
-		return { Ok = false, Message = string.format("Need %d Credits for the next upgrade.", cost) }
+		return { Ok = false, Message = string.format("Need %d Credits for the next factory upgrade.", cost) }
 	end
 	profile.FactoryLevel += 1
-	return { Ok = true, Message = string.format("Factory upgraded to Level %d.", profile.FactoryLevel) }
+	return {
+		Ok = true,
+		Message = string.format("Factory Level %d: extractor and refinery are 25%% faster and sales are worth 25%% more.", profile.FactoryLevel),
+	}
 end
 
 return ProgressionService

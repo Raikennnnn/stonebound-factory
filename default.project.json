@@ -2,27 +2,56 @@
   "name": "Stonebound Factory",
   "tree": {
     "$className": "DataModel",
+    "$ignoreUnknownInstances": true,
     "ReplicatedStorage": {
       "$className": "ReplicatedStorage",
+      "$ignoreUnknownInstances": true,
       "Shared": {
-        "$path": "src/ReplicatedStorage/Shared"
+        "$path": "src/ReplicatedStorage/Shared",
+        "$ignoreUnknownInstances": true
       }
     },
     "ServerScriptService": {
       "$className": "ServerScriptService",
+      "$ignoreUnknownInstances": true,
       "Services": {
-        "$path": "src/ServerScriptService/Services"
+        "$path": "src/ServerScriptService/Services",
+        "$ignoreUnknownInstances": true
       },
       "Main": {
-        "$path": "src/ServerScriptService/Main.server.lua"
+        "$path": "src/ServerScriptService/Main.server.lua",
+        "$ignoreUnknownInstances": true
+      },
+      "LeverPlatformSystem": {
+        "$path": "src/ServerScriptService/LeverPlatformSystem.server.lua",
+        "$ignoreUnknownInstances": true
+      },
+      "MapRuntime": {
+        "$path": "src/ServerScriptService/MapRuntime.server.lua",
+        "$ignoreUnknownInstances": true
       }
     },
     "StarterPlayer": {
       "$className": "StarterPlayer",
+      "$ignoreUnknownInstances": true,
       "StarterPlayerScripts": {
         "$className": "StarterPlayerScripts",
+        "$ignoreUnknownInstances": true,
         "Client": {
-          "$path": "src/StarterPlayer/StarterPlayerScripts/Client.client.lua"
+          "$path": "src/StarterPlayer/StarterPlayerScripts/Client.client.lua",
+          "$ignoreUnknownInstances": true
+        },
+        "MVPStatusHUD": {
+          "$path": "src/StarterPlayer/StarterPlayerScripts/MVPStatusHUD.client.lua",
+          "$ignoreUnknownInstances": true
+        },
+        "TransitConveyorVisuals": {
+          "$path": "src/StarterPlayer/StarterPlayerScripts/TransitConveyorVisuals.client.lua",
+          "$ignoreUnknownInstances": true
+        },
+        "UI": {
+          "$path": "src/StarterPlayer/StarterPlayerScripts/UI",
+          "$ignoreUnknownInstances": true
         }
       }
     }

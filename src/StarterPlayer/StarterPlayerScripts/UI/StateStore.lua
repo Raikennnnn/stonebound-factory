@@ -1,0 +1,113 @@
+-- Holds the latest state received from the server and lets any screen
+-- subscribe to changes. Nothing here generates or approves anything --
+-- it only mirrors what StateUpdated / RollResult / GetState already sent.
+
+local StateStore = {}
+
+StateStore.Snapshot = {
+	Credits = 0,
+	Ore = 0,
+	Shards = 0,
+	FactoryLevel = 1,
+	LotIndex = nil,
+	UnlockedPlatforms = {},
+	Inventory = {},
+	DiscoveredStones = {},
+	Equipped = { nil, nil, nil },
+}
+StateStore.UpgradeCost = 0
+StateStore.Platforms = {}
+StateStore.PendingRoll = nil
+StateStore.Ready = false
+
+-- Client-only, session-scoped memory of which stone Ids have been seen.
+-- There is no server-side discovery tracking yet.
+StateStore.Discovered = {}
+
+local changedEvent = Instance.new("BindableEvent")
+StateStore.Changed = changedEvent.Event
+
+function StateStore.SetSnapshot(snapshot)
+	if not snapshot then
+		return
+	end
+	StateStore.Snapshot = snapshot
+	StateStore.Ready = true
+	StateStore.Discovered = {}
+	for stoneId, discovered in pairs(snapshot.DiscoveredStones or {}) do
+		if discovered then
+			StateStore.Discovered[stoneId] = true
+		end
+	end
+	for _, stone in ipairs(snapshot.Inventory or {}) do
+		if stone.Id then
+			StateStore.Discovered[stone.Id] = true
+		end
+	end
+	changedEvent:Fire("Snapshot")
+end
+
+function StateStore.SetUpgradeCost(cost)
+	if cost then
+		StateStore.UpgradeCost = cost
+		changedEvent:Fire("UpgradeCost")
+	end
+end
+
+function StateStore.SetPlatforms(platforms)
+	if platforms then
+		StateStore.Platforms = platforms
+		changedEvent:Fire("Platforms")
+	end
+end
+
+function StateStore.SetPendingRoll(result)
+	StateStore.PendingRoll = result
+	changedEvent:Fire("PendingRoll")
+end
+
+function StateStore.GetEquippedStones()
+	local list = {}
+	local equipped = StateStore.Snapshot.Equipped or {}
+	local inventory = StateStore.Snapshot.Inventory or {}
+	for slot = 1, 3 do
+		local uid = equipped[slot]
+		local found
+		if uid then
+			for _, stone in ipairs(inventory) do
+				if stone.Uid == uid then
+					found = stone
+					break
+				end
+			end
+		end
+		list[slot] = found
+	end
+	return list
+end
+
+function StateStore.FindStone(uid)
+	for _, stone in ipairs(StateStore.Snapshot.Inventory or {}) do
+		if stone.Uid == uid then
+			return stone
+		end
+	end
+	return nil
+end
+
+-- Mirrors PlayerDataService.GetTraitTotals for display purposes only.
+function StateStore.GetTraitTotals()
+	local totals = { Profit = 0, Luck = 0, Yield = 0 }
+	for _, stone in ipairs(StateStore.GetEquippedStones()) do
+		if stone then
+			for _, trait in ipairs(stone.Traits or {}) do
+				if totals[trait.Name] ~= nil then
+					totals[trait.Name] += trait.Value
+				end
+			end
+		end
+	end
+	return totals
+end
+
+return StateStore
