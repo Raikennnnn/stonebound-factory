@@ -35,6 +35,16 @@ function StateStore.SetSnapshot(snapshot)
 	if not snapshot then
 		return
 	end
+	if snapshot.Small then
+		-- Only what changed; the rest stays as it is.
+		if StateStore.Ready then
+			for key, value in pairs(snapshot) do
+				StateStore.Snapshot[key] = value
+			end
+			changedEvent:Fire("Small")
+		end
+		return
+	end
 	StateStore.Snapshot = snapshot
 	StateStore.Ready = true
 	StateStore.Discovered = {}

@@ -534,6 +534,27 @@ function PlayerDataService.GetRefineryQueue(player)
 	return profile and (profile.RefineryQueue or 0) or 0
 end
 
+-- What changes while the factory runs. The inventory is left out: sending every
+-- ore again for each finished stone made the game stutter.
+function PlayerDataService.SmallSnapshot(player)
+	local profile = profiles[player]
+	return profile and {
+		Small = true,
+		Credits = profile.Credits,
+		Shards = profile.Shards,
+		CarriedStones = profile.CarriedStones or 0,
+		CarriedBasic = profile.CarriedBasic or 0,
+		CarriedGold = profile.CarriedGold or 0,
+		RefineryQueue = profile.RefineryQueue or 0,
+		RefinedReady = profile.RefinedReady or 0,
+		CarriedRefined = profile.CarriedRefined or 0,
+		Quests = copyPlain(profile.Quests),
+		Income = PlayerDataService.GetIncome(player),
+		TutorialStage = profile.TutorialStage or 1,
+		TutorialComplete = profile.TutorialComplete == true,
+	}
+end
+
 function PlayerDataService.Snapshot(player)
 	local profile = profiles[player]
 	if not profile then

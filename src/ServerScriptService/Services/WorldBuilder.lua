@@ -745,6 +745,7 @@ function WorldBuilder.CreateLot(lotIndex, owner)
 	end
 
 	layShaftCollar(plot)
+	Finish.DropSmallShadows(plot)
 
 	if turnedAround then
 		turnLot(plot, turnedAround)

@@ -49,6 +49,31 @@ local function drawModel(viewport, stone)
 	return model
 end
 
+-- Drawing a stone copies up to a hundred pieces. A window full of them is
+-- drawn over several frames, a few milliseconds each, so nothing freezes.
+local BUDGET = 0.004
+local waiting, first = {}, 1
+RunService.PreRender:Connect(function()
+	local started = os.clock()
+	while waiting[first] and os.clock() - started < BUDGET do
+		local draw = waiting[first]
+		waiting[first] = nil
+		first += 1
+		draw()
+	end
+	if not waiting[first] then
+		first = 1
+	end
+end)
+
+local function later(draw)
+	local last = first
+	while waiting[last] do
+		last += 1
+	end
+	waiting[last] = draw
+end
+
 local function spin(model)
 	local startedAt = os.clock()
 	local connection
@@ -94,10 +119,14 @@ function StoneIcon.New(props)
 				LightDirection = Vector3.new(-1, -1.4, -0.8),
 				Parent = holder,
 			})
-			local drawn = drawModel(viewport, stone)
-			if props.Spin then
-				spin(drawn)
-			end
+			later(function()
+				if viewport:IsDescendantOf(game) then
+					local drawn = drawModel(viewport, stone)
+					if props.Spin then
+						spin(drawn)
+					end
+				end
+			end)
 		else
 			local color = Config.GetMutation(stone.Mutation).Color or Theme.RarityColor(stone.Rarity)
 			local gem = UIKit.New("Frame", {

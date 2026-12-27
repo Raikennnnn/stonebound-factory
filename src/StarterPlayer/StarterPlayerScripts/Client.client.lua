@@ -331,22 +331,37 @@ RemoteBridge.RollResult.OnClientEvent:Connect(function(results)
 	RollReveal.Play(results)
 end)
 
-local function refreshAll()
+-- small: only numbers changed, so the ores need no new look.
+local function refreshAll(small)
 	topBar:Refresh()
 	currencyLabel.Text = Format.Credits(StateStore.Snapshot.Credits or 0)
 	luckValueLabel.Text = string.format("%.2f%%", StateStore.Snapshot.Luck or 1)
-	InventoryModal.Refresh()
-	hotbar:Refresh()
 	UpgradeBoard.Refresh()
 	ForemanBoard.Refresh()
 	topBar:SetQuestsReady(SCREEN_MODULES.Quests.CountReady())
+	if not small then
+		InventoryModal.Refresh()
+		hotbar:Refresh()
+	end
 	local active = screenInstances[currentScreenId]
-	if active then active:Refresh() end
+	if active and not (small and currentScreenId == "Index") then
+		active:Refresh()
+	end
 end
 
+-- Several changes in one frame are shown once.
+local pending, pendingFull = false, false
 StateStore.Changed:Connect(function(kind)
-	if kind == "Snapshot" or kind == "Platforms" then
-		refreshAll()
+	if kind == "Snapshot" or kind == "Platforms" or kind == "Small" then
+		pendingFull = pendingFull or kind ~= "Small"
+		if not pending then
+			pending = true
+			task.defer(function()
+				local full = pendingFull
+				pending, pendingFull = false, false
+				refreshAll(not full)
+			end)
+		end
 	end
 end)
 

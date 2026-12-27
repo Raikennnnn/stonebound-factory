@@ -60,6 +60,8 @@ function RemoteBridge.RefreshState()
 	return response
 end
 
+-- The server sends the new state by itself before it answers a request.
+--
 -- No roll request exists by design: rolling is triggered only by the
 -- server-side ProximityPrompt on the physical lever.
 
@@ -68,7 +70,6 @@ function RemoteBridge.RequestPurchase()
 	if response and response.Ok then
 		StateStore.SetPendingRoll(nil)
 	end
-	RemoteBridge.RefreshState()
 	return response
 end
 
@@ -80,16 +81,13 @@ end
 
 -- assignment is optional; without it the server picks the stone's own machine.
 function RemoteBridge.RequestEquip(uid, slot, assignment)
-	local response = safeInvoke(RemoteBridge.Equip, uid, slot, assignment)
-	RemoteBridge.RefreshState()
-	return response
+	return safeInvoke(RemoteBridge.Equip, uid, slot, assignment)
 end
 
 function RemoteBridge.RequestUnequip(slot)
 	return RemoteBridge.RequestEquip(nil, slot)
 end
 
--- The server sends the new state by itself after each of these.
 function RemoteBridge.RequestUpgradePart(partId)
 	return safeInvoke(RemoteBridge.UpgradePart, partId)
 end
@@ -122,15 +120,11 @@ function RemoteBridge.RequestImproveTrait(uid, index)
 end
 
 function RemoteBridge.RequestUpgradeLuck()
-	local response = safeInvoke(RemoteBridge.UpgradeLuck)
-	RemoteBridge.RefreshState()
-	return response
+	return safeInvoke(RemoteBridge.UpgradeLuck)
 end
 
 function RemoteBridge.RequestUnlockPlatform(platformId)
-	local response = safeInvoke(RemoteBridge.UnlockPlatform, platformId)
-	RemoteBridge.RefreshState()
-	return response
+	return safeInvoke(RemoteBridge.UnlockPlatform, platformId)
 end
 
 return RemoteBridge

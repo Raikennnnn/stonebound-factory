@@ -92,6 +92,16 @@ function Finish.Apply(container)
 	return count
 end
 
+-- Bolts, teeth and floor inlays: nobody sees their shadows, but drawing them
+-- cost more than the rest of the picture.
+function Finish.DropSmallShadows(container)
+	for _, part in ipairs(container:GetDescendants()) do
+		if part:IsA("BasePart") and (part.Size.Magnitude < 4 or part.Size.Y < 0.4) then
+			part.CastShadow = false
+		end
+	end
+end
+
 -- A plain anchored part, for everything that is built in code.
 function Finish.Part(parent, name, size, cframe, lookName, shape)
 	local part = Instance.new("Part")

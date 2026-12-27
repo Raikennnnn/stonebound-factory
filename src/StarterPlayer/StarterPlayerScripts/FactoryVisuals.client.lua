@@ -30,7 +30,8 @@ local CRATE_OFFSET = CFrame.new(0, -0.3, -1.6) -- from the HumanoidRootPart
 local CRATE_ON_GROUND = CFrame.new(0, -2.5, -2.5)
 local LIFT_SECONDS = 0.55
 local CRATE_STONE = 0.72 -- size of a stone inside the crate
-local CRATE_MAX_SHOWN = 30
+local CRATE_MAX_SHOWN = 18
+local FLYING_MAX = 14 -- more stones at once look the same
 local BIN_STONE = 1.75 -- size of a stone on the belts and in the bins
 local BIN_SHOWN = 36 -- a fuller bin looks the same, so the pile never towers
 local BIN_SHELF = 1.5 -- the pile rests this high above the bin floor, so it shows
@@ -121,7 +122,10 @@ local function resolve(position)
 	return position
 end
 
+local movedParts, movedFrames = {}, {}
 RunService.RenderStepped:Connect(function(dt)
+	table.clear(movedParts)
+	table.clear(movedFrames)
 	for index = #movers, 1, -1 do
 		local mover = movers[index]
 		local part = mover.Part
@@ -158,11 +162,20 @@ RunService.RenderStepped:Connect(function(dt)
 			if point.Arc then
 				position += Vector3.new(0, point.Arc * 4 * alpha * (1 - alpha), 0)
 			end
-			part.CFrame = CFrame.new(position) * CFrame.Angles(mover.Spent * mover.Roll * 0.6, mover.Spent * 0.8 * math.sign(mover.Roll), mover.Spent * mover.Roll)
+			table.insert(movedParts, part)
+			table.insert(movedFrames, CFrame.new(position) * CFrame.Angles(mover.Spent * mover.Roll * 0.6, mover.Spent * 0.8 * math.sign(mover.Roll), mover.Spent * mover.Roll))
 		end
+		-- A new size every frame is expensive; three steps look the same.
 		if mover.ToSize then
-			part.Size = mover.FromSize:Lerp(mover.ToSize, math.min(1, mover.Spent / mover.Total))
+			local step = math.min(3, math.floor(mover.Spent / mover.Total * 3) + 1)
+			if step ~= mover.SizeStep then
+				mover.SizeStep = step
+				part.Size = mover.FromSize:Lerp(mover.ToSize, step / 3)
+			end
 		end
+	end
+	if #movedParts > 0 then
+		workspace:BulkMoveTo(movedParts, movedFrames, Enum.BulkMoveMode.FireCFrameChanged)
 	end
 end)
 
@@ -198,19 +211,59 @@ local function addChips(part, color)
 	end
 end
 
-local function stonePart(stone, refined, size)
+-- One light and one sparkle for a whole bin or crate, in the color of its best
+-- stone. A light on every stone made the game stutter.
+local function newShine(part)
+	local light = Instance.new("PointLight")
+	light.Range = 11
+	light.Enabled = false
+	light.Parent = part
+	local sparkle = Instance.new("ParticleEmitter")
+	sparkle.Texture = SPARKLE
+	sparkle.LightEmission = 1
+	sparkle.Rate = 9
+	sparkle.Lifetime = NumberRange.new(0.4, 0.9)
+	sparkle.Speed = NumberRange.new(0.5, 1.5)
+	sparkle.SpreadAngle = Vector2.new(180, 180)
+	sparkle.Size = NumberSequence.new(0.35, 0)
+	sparkle.Enabled = false
+	sparkle.Parent = part
+	local shown
+	return function(stones)
+		local best
+		for _, stone in ipairs(stones) do
+			local recipe = StoneRecipe.Read(stone)
+			if (recipe.Material.Id ~= "Basic" or recipe.Tier >= 3) and (not best or recipe.Value > best.Value) then
+				best = recipe
+			end
+		end
+		if best ~= shown then
+			shown = best
+			light.Enabled, sparkle.Enabled = best ~= nil, best ~= nil
+			if best then
+				local color = best.Material.Id ~= "Basic" and best.Material.Color or best.Accent
+				light.Color = color
+				light.Brightness = math.min(1.6, 0.8 + best.Tier * 0.1)
+				sparkle.Color = ColorSequence.new(best.Accent or color)
+			end
+		end
+	end
+end
+
+local originals, originalCount = {}, 0
+
+local function buildStone(stone, refined, size, chips)
 	local template = templates[refined and "Refined" or "Raw"]
 	local part
 	if template then
 		part = template:Clone()
 		part.CanCollide, part.CanQuery, part.CanTouch = false, false, false
-		part.Size *= (size or BIN_STONE) / math.max(part.Size.X, part.Size.Y, part.Size.Z)
+		part.Size *= size / math.max(part.Size.X, part.Size.Y, part.Size.Z)
 	else
-		part = newPart(Vector3.one * (size or BIN_STONE), Config.MaterialStones.Basic.Color, Enum.Material.Slate)
+		part = newPart(Vector3.one * size, Config.MaterialStones.Basic.Color, Enum.Material.Slate)
 	end
 	local recipe = StoneRecipe.Read(stone)
-	local precious = recipe.Material.Id ~= "Basic"
-	local color = recipe.Color or precious and recipe.Material.Color
+	local color = recipe.Color or recipe.Material.Id ~= "Basic" and recipe.Material.Color
 	if color then
 		-- Same rock, without the mesh's own dark paint.
 		if part:IsA("MeshPart") then
@@ -222,30 +275,27 @@ local function stonePart(stone, refined, size)
 	else
 		part.Color = refined and Color3.fromRGB(214, 226, 240) or Color3.fromRGB(240, 236, 230)
 	end
-	-- Precious stones and stones from rare ores shine.
-	if precious or recipe.Tier >= 3 then
-		local shine = precious and recipe.Material.Color or recipe.Accent
-		local glow = Instance.new("PointLight")
-		glow.Color = shine
-		glow.Range = 6
-		glow.Brightness = precious and 1.4 or math.min(1.4, 0.3 + recipe.Tier * 0.1)
-		glow.Parent = part
-		local sparkle = Instance.new("ParticleEmitter")
-		sparkle.Texture = SPARKLE
-		sparkle.Color = ColorSequence.new(recipe.Accent or shine)
-		sparkle.LightEmission = 1
-		sparkle.Rate = precious and 5 or 1 + recipe.Tier * 0.4
-		sparkle.Lifetime = NumberRange.new(0.4, 0.8)
-		sparkle.Speed = NumberRange.new(0.5, 1.5)
-		sparkle.SpreadAngle = Vector2.new(180, 180)
-		sparkle.Size = NumberSequence.new(0.35, 0)
-		sparkle.Parent = part
-	end
-	if recipe.Accent and (Players.LocalPlayer:GetAttribute("Quality") or 3) > 1 then
+	if chips and recipe.Accent then
 		addChips(part, recipe.Accent)
 	end
 	part.Name = refined and "RefinedStone" or "RawStone"
+	part.CastShadow = size >= BIN_STONE
 	part.Anchored = true
+	return part
+end
+
+-- size: only for the crate, whose small stones have no chips.
+local function stonePart(stone, refined, size)
+	local chips = not size and (Players.LocalPlayer:GetAttribute("Quality") or 3) > 1
+	local key = stone .. (refined and "r" or "") .. (size or "") .. (chips and "c" or "")
+	if not originals[key] then
+		if originalCount > 150 then
+			originals, originalCount = {}, 0
+		end
+		originals[key] = buildStone(stone, refined, size or BIN_STONE, chips)
+		originalCount += 1
+	end
+	local part = originals[key]:Clone()
 	part.Parent = folder
 	return part
 end
@@ -289,6 +339,7 @@ local function removeCrate(carrier)
 	end
 	carrier.Hands = {}
 	carrier.Slots = {}
+	carrier.Holder = nil
 	carrier.PourUntil = nil
 end
 
@@ -334,10 +385,6 @@ local function animateCrate(carrier, dt)
 		* CFrame.new(sway * walk * 0.06, bob + carrier.Dip + carrier.Tip * 0.45, -carrier.Tip * 0.25 - walk * 0.45)
 		* CFrame.Angles(math.rad(3 * walk + bob * 18 - carrier.Tip * 38), 0, math.rad(sway * walk * 3.5))
 	carrier.BaseWeld.C0 = pose
-	for index, slot in ipairs(carrier.Slots) do
-		local shake = math.max(0, math.sin(carrier.Step * 2 + index * 1.7)) * walk * 0.07
-		slot.Weld.C0 = crateSlot(index) + Vector3.new(0, shake + math.max(0, -carrier.Dip) * 0.4, 0)
-	end
 	if humanoid.RigType == Enum.HumanoidRigType.R6 then
 		raiseR6Arms(character)
 	end
@@ -351,6 +398,17 @@ RunService.Stepped:Connect(function(_, dt)
 	for _, carrier in pairs(carriers) do
 		if carrier.Crate then
 			animateCrate(carrier, dt)
+		end
+	end
+end)
+
+-- Boards and stones hang on "Holder", which follows the part on the character.
+-- Hanging all of them on the character itself made it one body of a hundred
+-- pieces, which slowed everything down.
+RunService.PreRender:Connect(function()
+	for _, carrier in pairs(carriers) do
+		if carrier.Base and carrier.Base.Parent and carrier.Holder then
+			carrier.Holder.CFrame = carrier.Base.CFrame
 		end
 	end
 end)
@@ -378,15 +436,22 @@ local function ensureCrate(carrier)
 	removeCrate(carrier)
 	local crate = Instance.new("Folder")
 	crate.Name = "StoneCrate"
-	-- Everything hangs on one invisible part, so one weld moves the crate.
+	-- Only this invisible part hangs on the character; the rest follows it.
 	local base = newPart(Vector3.one * 0.2, WOOD, Enum.Material.Wood)
 	base.Name = "Base"
 	base.Transparency = 1
 	weldTo(base, root, CRATE_ON_GROUND)
 	base.Parent = crate
+	local holder = newPart(Vector3.one * 0.2, WOOD, Enum.Material.Wood)
+	holder.Name = "Holder"
+	holder.Transparency = 1
+	holder.Anchored = true
+	holder.CFrame = base.CFrame
+	holder.Parent = crate
+	carrier.Holder = holder
 	local function piece(size, offset, color, material)
 		local part = newPart(size, color, material)
-		weldTo(part, base, CFrame.new(offset))
+		weldTo(part, holder, CFrame.new(offset))
 		part.Parent = crate
 	end
 	piece(Vector3.new(2.5, 0.16, 1.8), Vector3.new(0, -0.75, 0), DARK_WOOD, Enum.Material.WoodPlanks)
@@ -425,6 +490,7 @@ local function ensureCrate(carrier)
 	carrier.Base = base
 	carrier.BaseWeld = base.Weld
 	carrier.Slots = {}
+	carrier.Shine = newShine(base)
 	carrier.LiftedAt = os.clock()
 	carrier.Walk, carrier.Step, carrier.Dip, carrier.DipSpeed, carrier.Tip = 0, 0, 0, 0, 0
 	holdWithHands(carrier, base)
@@ -434,13 +500,13 @@ end
 -- Fills the crate with `contents`. The last `arriving` stones stay hidden until
 -- their flight lands.
 local function fillCrate(carrier, contents, arriving)
-	for _, slot in ipairs(carrier.Slots) do
-		slot:Destroy()
-	end
-	carrier.Slots = {}
 	carrier.Version = (carrier.Version or 0) + 1
 	local version = carrier.Version
 	if #contents == 0 then
+		for _, slot in ipairs(carrier.Slots) do
+			slot.Part:Destroy()
+		end
+		carrier.Slots = {}
 		-- An emptied crate stays until it has finished pouring.
 		if not carrier.PourUntil then
 			removeCrate(carrier)
@@ -457,30 +523,38 @@ local function fillCrate(carrier, contents, arriving)
 	carrier.Crate.Count.Enabled = true
 	carrier.Crate.Count.Text.Text = "x" .. #contents
 	local shown = math.min(#contents, CRATE_MAX_SHOWN)
+	local all = {}
+	for index, item in ipairs(contents) do
+		all[index] = item.Stone
+	end
+	carrier.Shine(all)
 	for index = 1, shown do
 		local item = contents[index]
-		local part = stonePart(item.Stone, item.Refined, CRATE_STONE)
-		weldTo(part, base, crateSlot(index))
-		part.Parent = carrier.Crate
-		carrier.Slots[index] = part
-		local wait = index - (#contents - arriving)
-		if wait > 0 then
-			local function hide(transparency)
-				part.Transparency = transparency
-				for _, chip in ipairs(part:GetChildren()) do
-					if chip:IsA("BasePart") then
-						chip.Transparency = transparency
-					end
-				end
+		local key = item.Stone .. (item.Refined and "r" or "")
+		local slot = carrier.Slots[index]
+		if not slot or slot.Key ~= key then
+			if slot then
+				slot.Part:Destroy()
 			end
-			hide(1)
-			task.delay(HOP_SECONDS + (wait - 1) * HOP_GAP, function()
-				if carrier.Version == version and carrier.Crate then
-					hide(0)
-					carrier.DipSpeed -= 1.6
-				end
-			end)
+			local part = stonePart(item.Stone, item.Refined, CRATE_STONE)
+			weldTo(part, carrier.Holder, crateSlot(index))
+			part.Parent = carrier.Crate
+			carrier.Slots[index] = { Part = part, Key = key }
+			local wait = index - (#contents - arriving)
+			if wait > 0 then
+				part.Transparency = 1
+				task.delay(HOP_SECONDS + (wait - 1) * HOP_GAP, function()
+					part.Transparency = 0
+					if carrier.Version == version and carrier.Crate then
+						carrier.DipSpeed -= 1.6
+					end
+				end)
+			end
 		end
+	end
+	for index = #carrier.Slots, shown + 1, -1 do
+		carrier.Slots[index].Part:Destroy()
+		carrier.Slots[index] = nil
 	end
 end
 
@@ -633,6 +707,13 @@ local function setupLot(lot)
 
 	local function watchPile(attribute, route, bin, refined)
 		local pile = { Items = {}, Next = nil }
+		local middle = newPart(Vector3.new(4, 1, 4), WOOD, Enum.Material.Wood)
+		middle.Transparency = 1
+		middle.Anchored = true
+		middle.Position = bin.Position + Vector3.new(0, 3.4, 0)
+		middle.Parent = folder
+		table.insert(extras, middle)
+		local shine = newShine(middle)
 		local function update()
 			local first, stones = readPile(lot:GetAttribute(attribute))
 			local fresh = pile.Next == nil
@@ -655,7 +736,7 @@ local function setupLot(lot)
 						chip:Destroy()
 					end
 				end
-				if player then
+				if player and index <= FLYING_MAX then
 					local target = cratePosition(player, before + carried - #taken + index)
 					travel(part, {
 						{ Position = part.Position },
@@ -708,6 +789,7 @@ local function setupLot(lot)
 				end
 			end
 			settle(pile, bin, refined)
+			shine(stones)
 		end
 		lot:GetAttributeChangedSignal(attribute):Connect(update)
 		update()
@@ -809,8 +891,8 @@ local function watchPlayer(player)
 	-- Stones leaving the crate, from the front, toward a point in the lot.
 	local function pour(from, count, target, done)
 		local stones = contents()
-		carrier.PourUntil = os.clock() + math.min(count, 20) * HOP_GAP + 0.45
-		for index = 1, math.min(count, 20) do
+		carrier.PourUntil = os.clock() + math.min(count, FLYING_MAX) * HOP_GAP + 0.45
+		for index = 1, math.min(count, FLYING_MAX) do
 			local item = stones[from + index]
 			local start = cratePosition(player, from + index)()
 			if not item or not start then

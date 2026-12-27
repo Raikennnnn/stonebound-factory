@@ -160,17 +160,32 @@ end
 
 -- Everything added by `build` turns, swings or floats around `pivot`.
 --   motion(time) returns the CFrame between the pivot and the pieces.
+-- The pieces are welded to one invisible part and only that part is moved.
+-- Moving hundreds of loose pieces every frame made the game stutter.
 function Group:Moving(pivot, motion, build)
 	local before = #self.Holder:GetChildren()
 	build()
 	local world = self.Space * pivot
-	local mover = { Pivot = world, Motion = motion, Parts = {}, Offsets = {} }
+	local root = Instance.new("Part")
+	root.Name = "Pivot"
+	root.Size = Vector3.one * 0.1
+	root.CFrame = world
+	root.Transparency = 1
+	root.Anchored = true
+	root.CastShadow = false
+	root.CanCollide, root.CanTouch, root.CanQuery = false, false, false
 	for index, part in ipairs(self.Holder:GetChildren()) do
 		if index > before and part:IsA("BasePart") then
-			table.insert(mover.Parts, part)
-			table.insert(mover.Offsets, world:ToObjectSpace(part.CFrame))
+			local weld = Instance.new("Weld")
+			weld.Part0, weld.Part1 = root, part
+			weld.C0 = world:ToObjectSpace(part.CFrame)
+			weld.Parent = part
+			part.Massless = true
+			part.Anchored = false
 		end
 	end
+	root.Parent = self.Holder
+	local mover = { Root = root, Pivot = world, Motion = motion }
 	table.insert(self.Movers, mover)
 end
 
@@ -1098,11 +1113,8 @@ end)
 local parts, frames = {}, {}
 local function animate(group, clock)
 	for _, mover in ipairs(group.Movers) do
-		local frame = mover.Pivot * mover.Motion(clock)
-		for index, part in ipairs(mover.Parts) do
-			table.insert(parts, part)
-			table.insert(frames, frame * mover.Offsets[index])
-		end
+		table.insert(parts, mover.Root)
+		table.insert(frames, mover.Pivot * mover.Motion(clock))
 	end
 	for _, action in ipairs(group.Updates) do
 		action(clock)

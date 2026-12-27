@@ -78,13 +78,28 @@ local function broadcast(player)
 	end
 end
 
+-- For the running factory: at most three small updates a second.
+local waiting = {}
+local function broadcastSoon(player)
+	if waiting[player] then
+		return
+	end
+	waiting[player] = true
+	task.delay(0.33, function()
+		waiting[player] = nil
+		if player.Parent and PlayerDataService.Get(player) then
+			StateUpdated:FireClient(player, PlayerDataService.SmallSnapshot(player))
+		end
+	end)
+end
+
 RollingService.Init(PlayerDataService)
 ProgressionService.Init(PlayerDataService)
 QuestService.Init(PlayerDataService)
 ShardService.Init(PlayerDataService, RollingService)
 LotService.Init()
 MachineService.Init(PlayerDataService, broadcast, LotService)
-MaterialService.Init(PlayerDataService, broadcast, function(player, machine, pad)
+MaterialService.Init(PlayerDataService, broadcastSoon, function(player, machine, pad)
 	InspectMachine:FireClient(player, machine, pad)
 end)
 MaterialService.Start()

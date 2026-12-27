@@ -418,6 +418,7 @@ function MapStyle.Apply(map)
 	letterSigns(map)
 	squareLamps(map)
 	Steampunk.Build(map)
+	Finish.DropSmallShadows(map)
 	calmGlows(map)
 	nightSky()
 end
