@@ -5,6 +5,8 @@
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
+local StoneRecipe = require(game:GetService("ReplicatedStorage").Shared.StoneRecipe)
+local Format = require(script.Parent:WaitForChild("UI"):WaitForChild("Format"))
 
 -- Roblox's own R15 animations, free for every game.
 local ANIMATIONS = {
@@ -92,6 +94,16 @@ local function nameTag(model, head)
 	stroke.Thickness = 2
 	stroke.Parent = label
 	gui.Parent = model
+end
+
+-- Is there anything better than a Basic stone in this crate?
+local function shiny(text)
+	for _, stone in ipairs(StoneRecipe.Split(text)) do
+		if StoneRecipe.Read(stone).Material.Id ~= "Basic" then
+			return true
+		end
+	end
+	return false
 end
 
 local function run(model)
@@ -281,7 +293,7 @@ local function run(model)
 		end
 		shown += 1
 		local current = shown
-		label.Text = "+" .. amount
+		label.Text = "+" .. Format.Credits(amount)
 		task.delay(5, function()
 			if shown == current then
 				label.Text = "OPEN"
@@ -300,7 +312,7 @@ local function run(model)
 			local now = owner:GetAttribute("CarriedRefined") or ""
 			local character = owner.Character
 			if #now < #carried and character then
-				serve(character:FindFirstChild("HumanoidRootPart"), "Cheer", pick(string.find(carried, "[^B]") and GOLD_THANKS or THANKS), 2.6)
+				serve(character:FindFirstChild("HumanoidRootPart"), "Cheer", pick(shiny(carried) and GOLD_THANKS or THANKS), 2.6)
 				task.defer(function()
 					showSale(owner:GetAttribute("LastSale"))
 				end)

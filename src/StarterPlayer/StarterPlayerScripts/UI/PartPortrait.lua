@@ -3,6 +3,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
+local LotSpace = require(ReplicatedStorage.Shared.LotSpace)
 local UIKit = require(script.Parent:WaitForChild("UIKit"))
 local UpgradeBoard = require(script.Parent:WaitForChild("UpgradeBoard"))
 
@@ -48,7 +49,7 @@ local function draw(viewport, partId)
 	local center, size = model:GetBoundingBox()
 	local camera = Instance.new("Camera")
 	camera.FieldOfView = 25
-	camera.CFrame = CFrame.lookAt(center.Position + design.From.Unit * size.Magnitude * 1.92, center.Position)
+	camera.CFrame = CFrame.lookAt(center.Position + LotSpace.Of(ownLot):VectorToWorldSpace(design.From.Unit) * size.Magnitude * 1.92, center.Position)
 	camera.Parent = viewport
 	viewport.CurrentCamera = camera
 	return true

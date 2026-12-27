@@ -16,6 +16,7 @@ local TweenService = game:GetService("TweenService")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local StoneRecipe = require(ReplicatedStorage.Shared.StoneRecipe)
+local LotSpace = require(ReplicatedStorage.Shared.LotSpace)
 local Format = require(script.Parent:WaitForChild("UI"):WaitForChild("Format"))
 
 local GOLD = Config.MaterialStones.Gold.Color
@@ -500,7 +501,8 @@ end
 -- Lots
 ---------------------------------------------------------------------------
 
-local function binSlot(center, index, refined)
+-- bin: the middle of the bin, turned like its lot.
+local function binSlot(bin, index, refined)
 	index = math.min(index, BIN_SHOWN)
 	local columns, rows = 3, refined and 3 or 2
 	local perLayer = columns * rows
@@ -513,15 +515,15 @@ local function binSlot(center, index, refined)
 		(math.floor(spot / columns) - (rows - 1) / 2) * spacingZ
 	)
 	local turn = refined and CFrame.Angles(0, (index * 0.9) % 0.5 - 0.25, 0) or CFrame.Angles(0, index * 1.9, 0)
-	return CFrame.new(center + offset) * turn
+	return bin * CFrame.new(offset) * turn
 end
 
 -- Moves stones that are still in the bin down into the free places.
-local function settle(pile, center, refined)
+local function settle(pile, bin, refined)
 	for place, item in ipairs(pile.Items) do
 		if item.Landed and item.Place ~= place then
 			item.Place = place
-			TweenService:Create(item.Part, TweenInfo.new(0.25, Enum.EasingStyle.Bounce), { CFrame = binSlot(center, place, refined) }):Play()
+			TweenService:Create(item.Part, TweenInfo.new(0.25, Enum.EasingStyle.Bounce), { CFrame = binSlot(bin, place, refined) }):Play()
 		end
 	end
 end
@@ -539,6 +541,8 @@ local function setupLot(lot)
 		end
 		return part
 	end
+	local space = LotSpace.Of(lot)
+	local extras = {} -- pieces that belong to this lot but live in the folder
 	local parts = {}
 	for key, name in pairs({
 		BinChute = "bin_chute", BinLip = "bin_chute_lip", InBelt = "conv_deck", InDrop = "conveyor_in_drop_plate", RawBin = "ore_pickup_floor",
@@ -576,17 +580,22 @@ local function setupLot(lot)
 		shelf.Anchored = true
 		shelf.Position = pair[2].Position + Vector3.new(0, BIN_SHELF - 0.1, 0)
 		shelf.Parent = folder
+		table.insert(extras, shelf)
 	end
 
+	-- Routes are laid out in the design of the lot and turned at the end.
+	local function at(part)
+		return space:PointToObjectSpace(part.Position)
+	end
 	local function top(part, x)
-		return part.Position + Vector3.new((x or 0) * part.Size.X / 2, part.Size.Y / 2, 0)
+		return at(part) + Vector3.new((x or 0) * part.Size.X / 2, part.Size.Y / 2, 0)
 	end
 	local radius = BIN_STONE * 0.45
 	local up = Vector3.new(0, radius, 0)
 	-- Belts run toward -X in the lot model.
 	local rawRoute = {
-		{ Position = parts.BinChute.Position + Vector3.new(parts.BinChute.Size.X * 0.42, parts.BinChute.Size.Y * 0.42 + radius, 0) },
-		{ Position = parts.BinLip.Position + up + Vector3.new(0, 0.3, 0), Seconds = 0.7 },
+		{ Position = at(parts.BinChute) + Vector3.new(parts.BinChute.Size.X * 0.42, parts.BinChute.Size.Y * 0.42 + radius, 0) },
+		{ Position = at(parts.BinLip) + up + Vector3.new(0, 0.3, 0), Seconds = 0.7 },
 		{ Position = top(parts.InBelt, 0.85) + up, Seconds = 0.25 },
 		{ Position = top(parts.InBelt, -0.9) + up }, -- timed below, at belt speed
 		{ Position = top(parts.InDrop, -0.95) + up, Seconds = 0.4 },
@@ -594,21 +603,26 @@ local function setupLot(lot)
 	rawRoute[4].Seconds = (rawRoute[4].Position - rawRoute[3].Position).Magnitude / Config.BeltSpeed.Raw
 	local refinedUp = Vector3.new(0, 0.4, 0)
 	local refinedRoute = {
-		{ Position = parts.Port.Position },
-		{ Position = parts.OutLip.Position + Vector3.new(0, 0.7, 0), Seconds = 0.6 },
-		{ Position = Vector3.new(parts.OutLip.Position.X - 1.6, top(parts.OutBelt).Y, parts.OutBelt.Position.Z) + refinedUp, Seconds = 0.25 },
+		{ Position = at(parts.Port) },
+		{ Position = at(parts.OutLip) + Vector3.new(0, 0.7, 0), Seconds = 0.6 },
+		{ Position = Vector3.new(at(parts.OutLip).X - 1.6, top(parts.OutBelt).Y, at(parts.OutBelt).Z) + refinedUp, Seconds = 0.25 },
 		{ Position = top(parts.OutBelt, -0.96) + refinedUp },
 		{ Position = top(parts.OutDrop, -0.95) + refinedUp, Seconds = 0.35 },
 	}
 
 	refinedRoute[4].Seconds = (refinedRoute[4].Position - refinedRoute[3].Position).Magnitude / Config.BeltSpeed.Refined
+	for _, route in ipairs({ rawRoute, refinedRoute }) do
+		for _, point in ipairs(route) do
+			point.Position = space * point.Position
+		end
+	end
 
 	local visuals = {
 		Lot = lot,
 		Funnel = parts.Funnel.Position + Vector3.new(0, parts.Funnel.Size.Y / 2, 0),
 		Booth = parts.Counter.Position + Vector3.new(0, 1.2, 0),
-		RawBin = parts.RawBin.Position,
-		RefinedBin = parts.RefinedBin.Position,
+		RawBin = space.Rotation + parts.RawBin.Position,
+		RefinedBin = space.Rotation + parts.RefinedBin.Position,
 	}
 	lots[lot] = visuals
 
@@ -617,7 +631,7 @@ local function setupLot(lot)
 		return id and Players:GetPlayerByUserId(id)
 	end
 
-	local function watchPile(attribute, route, center, refined)
+	local function watchPile(attribute, route, bin, refined)
 		local pile = { Items = {}, Next = nil }
 		local function update()
 			local first, stones = readPile(lot:GetAttribute(attribute))
@@ -655,7 +669,7 @@ local function setupLot(lot)
 				end
 			end
 			if #taken > 0 then
-				Sounds.At(center, "CrateLift")
+				Sounds.At(bin.Position, "CrateLift")
 			end
 
 			-- New stones travel to their place at the end of the pile.
@@ -671,7 +685,7 @@ local function setupLot(lot)
 							item.Landed = true
 							local place = table.find(pile.Items, item)
 							item.Place = place
-							item.Part.CFrame = binSlot(center, place, refined)
+							item.Part.CFrame = binSlot(bin, place, refined)
 							if not fresh then
 								puff(item.Part.Position, SMOKE, Color3.fromRGB(150, 145, 140), 4, 0.7, 4)
 								Sounds.At(item.Part.Position, "Rock", 0.5, refined and 1.5 or 1)
@@ -687,13 +701,13 @@ local function setupLot(lot)
 						end
 						local points = table.clone(route)
 						table.insert(points, { Position = function()
-							return binSlot(center, table.find(pile.Items, item) or item.Place, refined).Position
+							return binSlot(bin, table.find(pile.Items, item) or item.Place, refined).Position
 						end, Seconds = 0.35, Arc = 0.6 })
 						travel(item.Part, points, { Roll = refined and 0 or 3.5, Done = land })
 					end
 				end
 			end
-			settle(pile, center, refined)
+			settle(pile, bin, refined)
 		end
 		lot:GetAttributeChangedSignal(attribute):Connect(update)
 		update()
@@ -705,6 +719,9 @@ local function setupLot(lot)
 		watchPile("RefinedStones", refinedRoute, visuals.RefinedBin, true),
 	}
 	lot.Destroying:Connect(function()
+		for _, piece in ipairs(extras) do
+			piece:Destroy()
+		end
 		for _, pile in ipairs(visuals.Piles) do
 			for _, item in ipairs(pile.Items) do
 				item.Part:Destroy()

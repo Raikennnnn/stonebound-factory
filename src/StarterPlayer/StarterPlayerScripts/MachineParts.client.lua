@@ -10,6 +10,7 @@ local TweenService = game:GetService("TweenService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
+local LotSpace = require(ReplicatedStorage.Shared.LotSpace)
 
 local NAVY = Color3.fromRGB(64, 66, 76)
 local DARK = Color3.fromRGB(40, 40, 48)
@@ -358,7 +359,7 @@ local function setup(lot)
 		for _, name in ipairs({ design.Anchor, design.Also }) do
 			local anchor = lot:WaitForChild(name, 40)
 			if anchor then
-				local kit = newKit(factory, CF(anchor.Position + Vector3.new(0, anchor.Size.Y / 2, 0)))
+				local kit = newKit(factory, LotSpace.Of(lot).Rotation + anchor.Position + Vector3.new(0, anchor.Size.Y / 2, 0))
 				design.Build(kit)
 				kit.Lamps = addLamps(factory, kit, design.Lamps)
 				table.insert(section.Kits, kit)

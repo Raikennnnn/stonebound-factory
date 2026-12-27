@@ -7,6 +7,7 @@ local Workspace = game:GetService("Workspace")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
 local StoneRecipe = require(ReplicatedStorage.Shared.StoneRecipe)
+local LotSpace = require(ReplicatedStorage.Shared.LotSpace)
 local Theme = require(script.Parent.Parent:WaitForChild("Theme"))
 local UIKit = require(script.Parent.Parent:WaitForChild("UIKit"))
 local StoneIcon = require(script.Parent.Parent:WaitForChild("StoneIcon"))
@@ -189,7 +190,8 @@ local function drawPortrait(viewport, view)
 	if not anchor then
 		return
 	end
-	local center = anchor.Position + view.Middle
+	local space = LotSpace.Of(lot)
+	local center = anchor.Position + space:VectorToWorldSpace(view.Middle)
 	local function copy(root)
 		for _, part in ipairs(root:GetDescendants()) do
 			if part:IsA("BasePart") and part.Transparency < 1 and part.Archivable then
@@ -211,9 +213,10 @@ local function drawPortrait(viewport, view)
 	end
 	local camera = Instance.new("Camera")
 	camera.FieldOfView = 32
-	camera.CFrame = CFrame.lookAt(center + view.Camera, center)
+	camera.CFrame = CFrame.lookAt(center + space:VectorToWorldSpace(view.Camera), center)
 	camera.Parent = viewport
 	viewport.CurrentCamera = camera
+	viewport.LightDirection = space:VectorToWorldSpace(Vector3.new(0.6, -1, 0.9))
 end
 
 local function newScreen(machine, parent, options)

@@ -9,6 +9,7 @@ local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local StoneRecipe = require(ReplicatedStorage.Shared.StoneRecipe)
+local LotSpace = require(ReplicatedStorage.Shared.LotSpace)
 local MaterialService = {}
 
 local PlayerDataService
@@ -471,6 +472,7 @@ local function findLeverTarget(lot)
 end
 
 local function buildInteractions(player, state, lot)
+	local space = LotSpace.Of(lot)
 	local out = state.OutputCFrame.Position
 	local anchor = lot:FindFirstChild("OrePickupAnchor", true)
 	local collectPos = surfacePosition(anchor, Vector3.new(out.X, 0.25, out.Z))
@@ -528,7 +530,8 @@ local function buildInteractions(player, state, lot)
 	local house, bin = lot:FindFirstChild("house_roof", true), lot:FindFirstChild("bin_rim", true)
 	if house and bin then
 		inspect.Size = Vector3.new(6, 0.35, 4)
-		inspect.Position = Vector3.new((house.Position.X + bin.Position.X) / 2, inspect.Position.Y, bin.Position.Z - 9)
+		local front = space:VectorToWorldSpace(Vector3.new(0, 0, -9))
+		inspect.Position = Vector3.new((house.Position.X + bin.Position.X) / 2, inspect.Position.Y, bin.Position.Z + front.Z)
 	end
 	inspect.Anchored = true
 	inspect.Color = Color3.fromRGB(255, 155, 45)
@@ -560,7 +563,8 @@ local function buildInteractions(player, state, lot)
 		refineryInspect:ClearAllChildren()
 		refineryInspect.Name = "RefineryInspect"
 		refineryInspect.Size = Vector3.new(5, 0.35, 4)
-		refineryInspect.Position = Vector3.new(bed.Position.X - 3, floor + 0.18, bed.Position.Z - 5.2)
+		local beside = space:VectorToWorldSpace(Vector3.new(-3, 0, -5.2))
+		refineryInspect.Position = Vector3.new(bed.Position.X + beside.X, floor + 0.18, bed.Position.Z + beside.Z)
 		refineryInspect.Parent = lot
 		makeLabel(refineryInspect, "InspectLabel", "INSPECT REFINERY", Color3.fromRGB(255, 205, 90), Vector3.new(0, 2.5, 0))
 		connectInteraction(player, refineryInspect, "InspectRefineryPrompt", "Inspect", "Refinery", function() end).Triggered:Connect(function(triggeringPlayer)

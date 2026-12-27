@@ -4,6 +4,7 @@ local TweenService = game:GetService("TweenService")
 local KeyframeSequenceProvider = game:GetService("KeyframeSequenceProvider")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local LotSpace = require(ReplicatedStorage.Shared.LotSpace)
 local SellBooth = require(script.Parent.SellBooth)
 local RollStation = require(script.Parent.RollStation)
 local Finish = require(script.Parent.Finish)
@@ -495,35 +496,46 @@ local function layShaftCollar(plot)
 	end
 end
 
+-- Turns a finished lot, with the poses and directions its pieces remember.
+local function turnLot(plot, center)
+	local turn = LotSpace.Turned(center)
+	plot:PivotTo(turn * plot:GetPivot())
+	plot:SetAttribute("TurnedAround", center)
+	for _, object in ipairs(plot:GetDescendants()) do
+		for name, value in pairs(object:GetAttributes()) do
+			if typeof(value) == "CFrame" then
+				object:SetAttribute(name, turn * value)
+			elseif name == "Axis" then
+				object:SetAttribute(name, turn:VectorToWorldSpace(value))
+			end
+		end
+	end
+end
+
 function WorldBuilder.CreateLot(lotIndex, owner)
 	local offsetX = (lotIndex - 1) * Config.LotSpacing
 	local lotCenterZ = 0
 	local groundY = GROUND_Y
 	local targetPivot = CFrame.new(offsetX, groundY, lotCenterZ)
 
-	-- Lot 1 occupies the authored first lot pad in the imported world map.
-	-- Other map pads remain empty until multiplayer expansion is enabled.
-	if lotIndex == 1 then
-		local map = workspace:FindFirstChild("StoneboundMap")
-		local deck = map and map:FindFirstChild("lot_deck", true)
-		if deck and deck:IsA("BasePart") then
-			groundY = deck.Position.Y + deck.Size.Y / 2
-			local targetPosition = Vector3.new(deck.Position.X, groundY, deck.Position.Z)
-			local entrance = map:FindFirstChild("lot_entrance_threshold", true)
-			if entrance and entrance:IsA("BasePart") then
-				local towardEntrance = Vector3.new(
-					entrance.Position.X - deck.Position.X,
-					0,
-					entrance.Position.Z - deck.Position.Z
-				)
-				if towardEntrance.Magnitude > 0.001 then
-					targetPosition += towardEntrance.Unit * LOT_FRONT_OFFSET
-				end
-			end
-			offsetX = targetPosition.X
-			lotCenterZ = targetPosition.Z
-			targetPivot = CFrame.new(targetPosition)
+	-- Every lot has its own pad in the map: "lot_deck", "lot_deck2" and so on.
+	local turnedAround
+	local suffix = lotIndex == 1 and "" or tostring(lotIndex)
+	local map = workspace:FindFirstChild("StoneboundMap")
+	local deck = map and map:FindFirstChild("lot_deck" .. suffix, true)
+	local gate = map and map:FindFirstChild("lot_entrance_threshold" .. suffix, true)
+	if deck and gate then
+		groundY = deck.Position.Y + deck.Size.Y / 2
+		local side = gate.Position.Z < deck.Position.Z and -1 or 1
+		local target = Vector3.new(deck.Position.X, groundY, deck.Position.Z + side * LOT_FRONT_OFFSET)
+		-- The design enters from -Z. Lots with the gate on the other side are
+		-- built the same way and turned as a whole at the end.
+		if side == 1 then
+			turnedAround = target
 		end
+		offsetX = target.X
+		lotCenterZ = target.Z
+		targetPivot = CFrame.new(target)
 	end
 
 	-- Clone the imported hand-designed lot model.
@@ -734,6 +746,9 @@ function WorldBuilder.CreateLot(lotIndex, owner)
 
 	layShaftCollar(plot)
 
+	if turnedAround then
+		turnLot(plot, turnedAround)
+	end
 	return plot
 end
 

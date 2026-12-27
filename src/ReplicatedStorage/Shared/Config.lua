@@ -2,7 +2,7 @@ local StoneThemes = require(script.Parent.StoneThemes)
 
 local Config = {}
 
-Config.MaxLots = 1
+Config.MaxLots = 6 -- the map has six; set the server size of the game to the same number
 Config.LotSpacing = 220
 Config.RollCooldown = 3
 Config.StartingCredits = 300

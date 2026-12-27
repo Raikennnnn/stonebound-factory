@@ -60,7 +60,7 @@ With access to the place:
 
 ## Known limits
 
-- Each server has one lot (`Config.MaxLots`).
+- A server holds six players, one for each lot (`Config.MaxLots`). The server size of the game has to be set to the same number.
 - Phones haven't been tested yet.
 - The Hall of Fame, eggs, potions and the Stone Exchange are not open yet.
 - The pace of the later rarities is simulated, not played through.

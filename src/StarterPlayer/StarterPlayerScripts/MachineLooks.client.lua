@@ -17,6 +17,7 @@ local TweenService = game:GetService("TweenService")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local StoneThemes = require(ReplicatedStorage.Shared.StoneThemes)
+local LotSpace = require(ReplicatedStorage.Shared.LotSpace)
 local StoneIcon = require(script.Parent:WaitForChild("UI"):WaitForChild("StoneIcon"))
 
 local player = Players.LocalPlayer
@@ -125,16 +126,17 @@ local function quality()
 end
 
 ---------------------------------------------------------------------------
--- A group holds everything one stone (or combination) adds to a machine.
+-- A group holds everything one stone (or combination) adds to a machine. All
+-- its positions are in the design of the lot; Space turns them to the world.
 
 local Group = {}
 Group.__index = Group
 
-local function newGroup(origin, theme, scale)
+local function newGroup(space, origin, theme, scale)
 	local holder = Instance.new("Folder")
 	holder.Parent = folder
 	return setmetatable({
-		Holder = holder, Origin = origin, Theme = theme, Scale = scale, Movers = {}, Updates = {}, Random = Random.new(7),
+		Holder = holder, Space = space, Origin = origin, Theme = theme, Scale = scale, Movers = {}, Updates = {}, Random = Random.new(7),
 		Rich = quality() > 1,
 	}, Group)
 end
@@ -145,7 +147,7 @@ function Group:Part(size, frame, color, material, shape)
 		part.Shape = Enum.PartType[shape]
 	end
 	part.Size = size
-	part.CFrame = frame
+	part.CFrame = self.Space * frame
 	part.Color = color
 	part.Material = material or M.Metal
 	part.Anchored = true
@@ -161,11 +163,12 @@ end
 function Group:Moving(pivot, motion, build)
 	local before = #self.Holder:GetChildren()
 	build()
-	local mover = { Pivot = pivot, Motion = motion, Parts = {}, Offsets = {} }
+	local world = self.Space * pivot
+	local mover = { Pivot = world, Motion = motion, Parts = {}, Offsets = {} }
 	for index, part in ipairs(self.Holder:GetChildren()) do
 		if index > before and part:IsA("BasePart") then
 			table.insert(mover.Parts, part)
-			table.insert(mover.Offsets, pivot:ToObjectSpace(part.CFrame))
+			table.insert(mover.Offsets, world:ToObjectSpace(part.CFrame))
 		end
 	end
 	table.insert(self.Movers, mover)
@@ -461,7 +464,7 @@ function Group:Bolt(from, to, color, steps, wild)
 			local length = (point - last).Magnitude
 			part.Transparency = shown and 0.1 or 1
 			part.Size = V(0.12, 0.12, length)
-			part.CFrame = CFrame.lookAt(last, point) * CF(0, 0, -length / 2)
+			part.CFrame = self.Space * CFrame.lookAt(last, point) * CF(0, 0, -length / 2)
 			last = point
 		end
 	end)
@@ -832,7 +835,7 @@ function COMBOS.Resonance(group, center, info, first, second, sockets)
 			local age = (t * 0.5 - index * 0.2) % 1
 			local radius = (1.6 + age * 3.4) * info.Scale
 			for segment, part in ipairs(parts) do
-				part.CFrame = pivot * CFrame.Angles(0, segment * TAU / 20, 0) * CF(0, 0, radius)
+				part.CFrame = group.Space * pivot * CFrame.Angles(0, segment * TAU / 20, 0) * CF(0, 0, radius)
 				part.Transparency = 0.15 + age * 0.85
 			end
 		end)
@@ -923,13 +926,13 @@ local function celebrate(position, theme)
 	end)
 end
 
-local function buildSection(section, anchorPosition, id, mutation)
+local function buildSection(space, section, anchorPosition, id, mutation)
 	local stone = Config.GetStone(id)
 	local theme = themeOf(id, mutation)
 	local tier = Config.GetRarity(stone.Rarity).Tier
 	-- Rarer stones grow bigger.
 	local k = section.Scale * (0.86 + math.min(tier, 8) * 0.035)
-	local group = newGroup(anchorPosition, theme, k)
+	local group = newGroup(space, anchorPosition, theme, k)
 	local socket = front(CF(anchorPosition + section.Socket))
 
 	-- The socket: a dish and a ring with claws, facing the players.
@@ -949,8 +952,8 @@ local function buildSection(section, anchorPosition, id, mutation)
 		local model = StoneIcon.CloneModel(named)
 		local size = model:GetExtentsSize()
 		model:ScaleTo(model:GetScale() * 3 * s / math.max(size.X, size.Y, size.Z))
-		model:PivotTo(CF(anchorPosition + section.Socket + V(0, 0, -0.75 * s)))
-		local center = model:GetBoundingBox().Position
+		model:PivotTo(space * CF(anchorPosition + section.Socket + V(0, 0, -0.75 * s)))
+		local center = space:PointToObjectSpace(model:GetBoundingBox().Position)
 		local pivot = CF(center)
 		group:Moving(pivot, spin(0.6), function()
 			for _, part in ipairs(model:GetDescendants()) do
@@ -995,7 +998,7 @@ local function buildCombo(lot, machine, stones)
 	end
 	local info = MACHINE_CENTERS[machine]
 	local center = lot.Sections[first].Position + info.Offset
-	local group = newGroup(center, nil, info.Scale)
+	local group = newGroup(lot.Space, center, nil, info.Scale)
 	COMBOS[combo.Effect](group, center, info, themeFor(combo[1]), themeFor(combo[2]), sockets)
 	return group
 end
@@ -1033,13 +1036,13 @@ local function update(lot, quiet)
 			end
 			setPaint(state.Paint, entry and themeOf(entry.Id, entry.Mutation))
 			if entry then
-				state.Group = buildSection(state.Section, state.Position, entry.Id, entry.Mutation)
+				state.Group = buildSection(lot.Space, state.Section, state.Position, entry.Id, entry.Mutation)
 				if not quiet then
 					growIn(state.Group)
-					celebrate(state.Position + state.Section.Socket, state.Group.Theme)
+					celebrate(lot.Space * (state.Position + state.Section.Socket), state.Group.Theme)
 				end
 			elseif not quiet then
-				Sounds.At(state.Position + state.Section.Socket, "Clank", 1)
+				Sounds.At(lot.Space * (state.Position + state.Section.Socket), "Clank", 1)
 			end
 		end
 	end
@@ -1055,14 +1058,15 @@ local function update(lot, quiet)
 end
 
 local function setup(object)
-	local lot = { Object = object, Sections = {}, Combos = {}, ComboKeys = {}, Center = object:GetPivot().Position }
+	local space = LotSpace.Of(object)
+	local lot = { Object = object, Space = space, Sections = {}, Combos = {}, ComboKeys = {}, Center = object:GetPivot().Position }
 	for slot, section in ipairs(SECTIONS) do
 		local anchor = object:WaitForChild(section.Anchor, 40)
 		if not anchor then
 			warn("Machine looks need", section.Anchor, "in", object.Name)
 			return
 		end
-		lot.Sections[slot] = { Section = section, Position = anchor.Position, Paint = findPaint(object, section, anchor), Key = "" }
+		lot.Sections[slot] = { Section = section, Position = space:PointToObjectSpace(anchor.Position), Paint = findPaint(object, section, anchor), Key = "" }
 	end
 	lots[object] = lot
 	update(lot, true)

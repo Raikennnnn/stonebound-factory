@@ -162,6 +162,7 @@ local function setupPlayer(player)
 	PlayerDataService.SetLotIndex(player, lotIndexOrMessage)
 	local lot = LotService.Get(player)
 	lot.Model:SetAttribute("PlatformCount", PlayerDataService.Get(player).PlatformCount)
+	player.RespawnLocation = lot.Model:FindFirstChild("FactorySpawn")
 	MaterialService.Register(player, lot.Model, lot.Index or lotIndexOrMessage, result == "Loaded" and saved.Materials or nil)
 
 	QuestService.Refresh(player)

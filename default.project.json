@@ -81,6 +81,10 @@
           "$path": "src/StarterPlayer/StarterPlayerScripts/SellerMotion.client.lua",
           "$ignoreUnknownInstances": true
         },
+        "OtherLots": {
+          "$path": "src/StarterPlayer/StarterPlayerScripts/OtherLots.client.lua",
+          "$ignoreUnknownInstances": true
+        },
         "TransitConveyorVisuals": {
           "$path": "src/StarterPlayer/StarterPlayerScripts/TransitConveyorVisuals.client.lua",
           "$ignoreUnknownInstances": true
