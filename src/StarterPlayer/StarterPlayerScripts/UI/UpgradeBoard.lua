@@ -6,6 +6,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 local Config = require(ReplicatedStorage.Shared.Config)
+local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local Theme = require(script.Parent:WaitForChild("Theme"))
 local UIKit = require(script.Parent:WaitForChild("UIKit"))
 local Assets = require(script.Parent:WaitForChild("Assets"))
@@ -25,7 +26,7 @@ local SPARKLE = "rbxasset://textures/particles/sparkles_main.dds"
 local buttons = {}
 local nextPlatform
 
-local function findOwnLot()
+function UpgradeBoard.FindOwnLot()
 	local folder = workspace:WaitForChild("StoneboundLots")
 	while true do
 		for _, lot in ipairs(folder:GetChildren()) do
@@ -38,10 +39,11 @@ local function findOwnLot()
 end
 
 -- The four corner lamps give the board's position, tilt and size.
-local function boardFrame(lot)
+-- prefix: "board_luck" or "board_index".
+function UpgradeBoard.BoardFrame(lot, prefix)
 	local lamps = {}
-	for index, name in ipairs({ "board_luck_frame_lamp", "board_luck_frame_lamp2", "board_luck_frame_lamp3", "board_luck_frame_lamp4" }) do
-		local lamp = lot:WaitForChild(name, 40)
+	for index, suffix in ipairs({ "", "2", "3", "4" }) do
+		local lamp = lot:WaitForChild(prefix .. "_frame_lamp" .. suffix, 40)
 		if not lamp then
 			return nil
 		end
@@ -149,11 +151,14 @@ local function makeButton(props)
 		end
 		busy = true
 		lastUse = os.clock()
+		Sounds.At(panel.Position, "Tick")
 		scale.Scale = 0.92
 		UIKit.Tween(scale, Theme.Tween.Pop, { Scale = 1 })
 		local response = props.OnUse()
 		if response and response.Ok then
 			burst:Emit(40)
+			Sounds.At(panel.Position, "Chime")
+			Sounds.At(panel.Position, "Coins")
 			Notifications.Push("Success", response.Message)
 		else
 			Notifications.Push("Error", (response and response.Message) or "That did not work. Please try again.")
@@ -229,8 +234,8 @@ end
 
 function UpgradeBoard.Init()
 	task.spawn(function()
-		local lot = findOwnLot()
-		local frame, width, height = boardFrame(lot)
+		local lot = UpgradeBoard.FindOwnLot()
+		local frame, width, height = UpgradeBoard.BoardFrame(lot, "board_luck")
 		if not frame then
 			warn("The luck board was not found in", lot.Name)
 			return

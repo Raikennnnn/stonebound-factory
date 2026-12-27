@@ -94,10 +94,10 @@ local function closeButton(panel, onClose)
 	end)
 end
 
--- StoneDetailsModal. Upgrade/Fuse/Salvage/Favorite are intentionally
--- omitted: the server has no data or remotes for them yet.
+-- StoneDetailsModal. callbacks: OnClose, OnEquip, OnUnequip, OnCrush, and
+-- OnImprove(index or nil), which answers after the server did.
 function Modals.OpenStoneDetails(stone, context, callbacks)
-	local panel = openWithPanel(UDim2.fromOffset(500, 400))
+	local panel = openWithPanel(UDim2.fromOffset(540, 470))
 	closeButton(panel, callbacks.OnClose)
 
 	local icon = StoneIcon.New({ Size = UDim2.fromOffset(100, 100), Spin = true, Parent = panel })
@@ -119,6 +119,7 @@ function Modals.OpenStoneDetails(stone, context, callbacks)
 	headerLine(8, 28, stone.DisplayName or stone.Name, Theme.Colors.Text, 20)
 	headerLine(38, 22, mutated and stone.Rarity .. "  •  " .. stone.Mutation or stone.Rarity, Theme.RarityColor(stone.Rarity), 15)
 	headerLine(62, 24, Format.Odds(stone.Odds) or "Starter stone", Theme.Colors.AccentAlt, 17)
+	headerLine(88, 20, Format.Power(stone) .. " in its machine", Theme.Colors.Warning, 15)
 
 	local traitList = UIKit.New("Frame", {
 		Size = UDim2.new(1, 0, 0, 116),
@@ -127,20 +128,37 @@ function Modals.OpenStoneDetails(stone, context, callbacks)
 		Parent = panel,
 	})
 	UIKit.ListLayout(traitList, Enum.FillDirection.Vertical, 6)
-	if #(stone.Traits or {}) == 0 then
-		UIKit.Label({
-			Size = UDim2.new(1, 0, 0, 34),
-			Text = "This stone has no traits.",
-			Color = Theme.Colors.MutedText,
-			TextSize = 14,
-			Parent = traitList,
+	local statusLabel
+	local function improveButton(parent, index, cost, text)
+		local button = UIKit.Button({
+			Size = UDim2.fromOffset(104, 28),
+			Position = UDim2.new(1, -4, 0.5, 0),
+			AnchorPoint = Vector2.new(1, 0.5),
+			Color = Theme.Colors.Magenta,
+			TextColor = Theme.Colors.Overlay,
+			Text = string.format("%s %d ◆", text, cost),
+			TextSize = 13,
+			Enabled = context.Shards >= cost,
+			Parent = parent,
 		})
+		button.MouseButton1Click:Connect(function()
+			if not UIKit.IsEnabled(button) then
+				return
+			end
+			UIKit.SetEnabled(button, false)
+			local response = callbacks.OnImprove(index)
+			if statusLabel.Parent and not (response and response.Ok) then
+				statusLabel.Text = response and response.Message or "That did not work."
+				statusLabel.TextColor3 = Theme.Colors.Danger
+			end
+		end)
 	end
 	for index, trait in ipairs(stone.Traits or {}) do
 		local special = Config.GetSpecialTrait(trait.Name)
 		local row = UIKit.Panel({
 			Size = UDim2.new(1, 0, 0, 34),
 			Color = Theme.Colors.PanelAlt,
+			Ornate = true,
 			Stroke = special ~= nil,
 			StrokeColor = special and special.Color,
 			StrokeThickness = 2,
@@ -158,37 +176,64 @@ function Modals.OpenStoneDetails(stone, context, callbacks)
 			Parent = row,
 		})
 		UIKit.Label({
-			Size = UDim2.new(0.58, -24, 1, 0),
+			Size = UDim2.new(0.58, Config.GetTraitCost(stone, index) and -136 or -24, 1, 0),
 			Position = UDim2.new(0.42, 12, 0, 0),
 			Text = special and special.Class .. " • " .. special.Text or trait.Text,
 			Font = Theme.Fonts.SubHeading,
 			Color = special and special.Color or Theme.Colors.Success,
 			TextSize = 13,
 			AlignX = Enum.TextXAlignment.Right,
+			Truncate = Enum.TextTruncate.AtEnd,
 			Parent = row,
 		})
+		local cost = Config.GetTraitCost(stone, index)
+		if cost then
+			improveButton(row, index, cost, "BETTER")
+		end
+	end
+	local addCost = Config.GetTraitCost(stone)
+	if addCost then
+		local row = UIKit.New("Frame", { Size = UDim2.new(1, 0, 0, 34), BackgroundTransparency = 1, LayoutOrder = 9, Parent = traitList })
+		UIKit.Label({
+			Size = UDim2.new(1, -124, 1, 0),
+			Position = UDim2.fromOffset(12, 0),
+			Text = #(stone.Traits or {}) == 0 and "No traits yet. Add a random one:" or "Room for one more random trait:",
+			Color = Theme.Colors.MutedText,
+			TextSize = 13,
+			Parent = row,
+		})
+		improveButton(row, nil, addCost, "ADD")
 	end
 
-	local place = stone.PreferredAssignment or stone.Assignment or "Global"
-	local worksIn = place == "Global" and "Works for the whole factory" or "Works in: " .. place
-	local statusLabel = UIKit.Label({
+	local place = Config.GetBestMachine(stone)
+	local worksIn = place == "Global" and "Fits both machines" or "Works best in the " .. place
+	statusLabel = UIKit.Label({
 		Size = UDim2.new(1, 0, 0, 22),
 		Position = UDim2.fromOffset(0, 240),
 		Text = context.EquippedSlot
-			and string.format("In slot %d, used by: %s", context.EquippedSlot, stone.Assignment or "Global")
+			and string.format("In the %s, place %d", context.Machine, select(2, Config.GetSlotMachine(context.EquippedSlot)))
 			or worksIn,
 		Color = Theme.Colors.Accent,
 		TextSize = 14,
 		Parent = panel,
 	})
-	local function actionButton(text, color, action, failText)
+	UIKit.Label({
+		Size = UDim2.new(1, 0, 0, 22),
+		Position = UDim2.fromOffset(0, 262),
+		Text = string.format("You have %d Shards ◆", context.Shards),
+		Color = Theme.Colors.Magenta,
+		TextSize = 14,
+		Parent = panel,
+	})
+	-- from and width: the button's share of the row.
+	local function actionButton(text, color, from, width, action, failText)
 		local button = UIKit.Button({
-			Size = UDim2.new(1, 0, 0, 50),
-			Position = UDim2.fromOffset(0, 272),
+			Size = UDim2.new(width, -6, 0, 52),
+			Position = UDim2.new(from, 3, 0, 300),
 			Color = color,
 			TextColor = Theme.Colors.Overlay,
 			Text = text,
-			TextSize = 16,
+			TextSize = 14,
 			Parent = panel,
 		})
 		button.MouseButton1Click:Connect(function()
@@ -202,11 +247,22 @@ function Modals.OpenStoneDetails(stone, context, callbacks)
 		end)
 	end
 	if context.EquippedSlot then
-		actionButton("UNEQUIP", Theme.Colors.Danger, function()
+		local other = context.Machine == "Extractor" and "Refinery" or "Extractor"
+		actionButton("TAKE OUT", Theme.Colors.Danger, 0, 0.5, function()
 			return callbacks.OnUnequip(context.EquippedSlot)
-		end, "Could not unequip.")
-	elseif context.HasFreeSlot or context.CanReplace then
-		actionButton(context.HasFreeSlot and "EQUIP" or "EQUIP (REPLACE SLOT 1)", Theme.Colors.Success, callbacks.OnEquip, "Could not equip.")
+		end, "Could not take it out.")
+		actionButton("MOVE TO " .. string.upper(other), Theme.Colors.Accent, 0.5, 0.5, function()
+			return callbacks.OnEquip(other)
+		end, "Could not move it.")
+	else
+		-- The machine its traits work in is the green one.
+		for index, machine in ipairs(Config.SlotMachines) do
+			local fits = place == machine or place == "Global"
+			actionButton(string.upper(machine), fits and Theme.Colors.Success or Theme.Colors.PanelRaised, (index - 1) * 0.37, 0.37, function()
+				return callbacks.OnEquip(machine)
+			end, "Could not place it.")
+		end
+		actionButton(string.format("CRUSH\n+%d ◆", Config.GetShardYield(stone)), Theme.Colors.Warning, 0.74, 0.26, callbacks.OnCrush, "Could not crush it.")
 	end
 end
 
@@ -223,8 +279,8 @@ function Modals.OpenConfirmation(props)
 		Parent = panel,
 	})
 	UIKit.Label({
-		Size = UDim2.new(1, 0, 0, 70),
-		Position = UDim2.fromOffset(0, 50),
+		Size = UDim2.new(1, 0, 0, 84),
+		Position = UDim2.fromOffset(0, 44),
 		Text = props.Message or "",
 		Color = Theme.Colors.SubText,
 		TextSize = 16,
@@ -261,6 +317,46 @@ function Modals.OpenConfirmation(props)
 		if props.OnCancel then
 			props.OnCancel()
 		end
+	end)
+end
+
+-- "While you were away". shift: { Credits, Minutes }.
+function Modals.OpenNightShift(shift, onCollect)
+	local panel = openWithPanel(UDim2.fromOffset(470, 290))
+	UIKit.Plaque({ Text = "THE NIGHT SHIFT", Height = 64, Position = UDim2.new(0.5, 0, 0, -32), AnchorPoint = Vector2.new(0.5, 0.5), Parent = panel })
+	local hours = shift.Minutes >= 60 and string.format("%d h %02d min", shift.Minutes // 60, shift.Minutes % 60) or string.format("%d min", shift.Minutes)
+	UIKit.Label({
+		Size = UDim2.new(1, 0, 0, 44),
+		Position = UDim2.fromOffset(0, 36),
+		Text = string.format("Your factory kept going for %s, at half speed.", hours),
+		TextSize = 16,
+		Color = Theme.Colors.SubText,
+		AlignX = Enum.TextXAlignment.Center,
+		Wrapped = true,
+		Parent = panel,
+	})
+	UIKit.Label({
+		Size = UDim2.new(1, 0, 0, 50),
+		Position = UDim2.fromOffset(0, 86),
+		Text = "+" .. Format.Credits(shift.Credits) .. " Credits",
+		Font = Theme.Fonts.Heading,
+		TextSize = 32,
+		Color = Theme.Colors.Success,
+		AlignX = Enum.TextXAlignment.Center,
+		Parent = panel,
+	})
+	local collect = UIKit.Button({
+		Size = UDim2.new(0.7, 0, 0, 54),
+		Position = UDim2.new(0.15, 0, 0, 156),
+		Color = Theme.Colors.Success,
+		TextColor = Theme.Colors.Overlay,
+		Text = "COLLECT",
+		TextSize = 18,
+		Parent = panel,
+	})
+	collect.MouseButton1Click:Connect(function()
+		Modals.Close()
+		onCollect()
 	end)
 end
 

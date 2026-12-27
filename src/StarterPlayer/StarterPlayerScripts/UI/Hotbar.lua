@@ -160,23 +160,16 @@ function Hotbar.New(parent, callbacks)
 	function bar:Refresh()
 		local snapshot = StateStore.Snapshot
 		local inventory = snapshot.Inventory or {}
-		local equipped = {}
-		for index = 1, 3 do
-			local uid = (snapshot.Equipped or {})[index]
-			if uid then
-				equipped[uid] = true
-			end
-		end
-
 		for index, slot in ipairs(slots) do
 			local stone = inventory[index]
 			slot.Button.Visible = index <= visibleSlots
 			slot.Stone = stone
 			slot.Icon:Set(stone)
-			local isEquipped = stone ~= nil and equipped[stone.Uid] == true
+			local machine = stone and StateStore.GetMachineOf(stone.Uid)
+			local isEquipped = machine ~= nil
 			slot.Ring.Enabled = stone ~= nil
 			slot.Ring.Color = isEquipped and Theme.Colors.Success or stone and Theme.RarityColor(stone.Rarity) or Theme.Colors.Stroke
-			slot.Tag.Text = isEquipped and "IN USE" or ""
+			slot.Tag.Text = machine and string.upper(machine) or ""
 			local special = stone and Format.SpecialTrait(stone.Traits)
 			slot.Gem.Visible = special ~= nil
 			slot.Gem.BackgroundColor3 = special and special.Color or Theme.Colors.Stroke

@@ -45,12 +45,40 @@
           "$path": "src/StarterPlayer/StarterPlayerScripts/MVPStatusHUD.client.lua",
           "$ignoreUnknownInstances": true
         },
+        "MachineParts": {
+          "$path": "src/StarterPlayer/StarterPlayerScripts/MachineParts.client.lua",
+          "$ignoreUnknownInstances": true
+        },
+        "MachineLooks": {
+          "$path": "src/StarterPlayer/StarterPlayerScripts/MachineLooks.client.lua",
+          "$ignoreUnknownInstances": true
+        },
+        "Airship": {
+          "$path": "src/StarterPlayer/StarterPlayerScripts/Airship.client.lua",
+          "$ignoreUnknownInstances": true
+        },
+        "GraphicsQuality": {
+          "$path": "src/StarterPlayer/StarterPlayerScripts/GraphicsQuality.client.lua",
+          "$ignoreUnknownInstances": true
+        },
+        "StarField": {
+          "$path": "src/StarterPlayer/StarterPlayerScripts/StarField.client.lua",
+          "$ignoreUnknownInstances": true
+        },
         "MachineMotion": {
           "$path": "src/StarterPlayer/StarterPlayerScripts/MachineMotion.client.lua",
           "$ignoreUnknownInstances": true
         },
         "FactoryVisuals": {
           "$path": "src/StarterPlayer/StarterPlayerScripts/FactoryVisuals.client.lua",
+          "$ignoreUnknownInstances": true
+        },
+        "RollVisuals": {
+          "$path": "src/StarterPlayer/StarterPlayerScripts/RollVisuals.client.lua",
+          "$ignoreUnknownInstances": true
+        },
+        "SellerMotion": {
+          "$path": "src/StarterPlayer/StarterPlayerScripts/SellerMotion.client.lua",
           "$ignoreUnknownInstances": true
         },
         "TransitConveyorVisuals": {

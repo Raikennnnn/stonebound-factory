@@ -1,5 +1,5 @@
 -- The player's choice of which rolls get the full screen animation.
--- Kept on this client only, so it resets when they leave.
+-- The server keeps a copy, so it is the same next time.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
@@ -16,6 +16,33 @@ local RollSettings = {
 }
 
 RollSettings.OddsChoices = { 100, 1000, 10000, 100000, 500000, 1000000, 10000000 }
+
+local SAVED = { "Animations", "Mode", "MinRarity", "NewStones", "SpecialTraits", "MinOdds" }
+
+-- Takes over the choices saved on the server.
+function RollSettings.Load(saved)
+	for _, name in ipairs(SAVED) do
+		if saved and saved[name] ~= nil then
+			RollSettings[name] = saved[name]
+		end
+	end
+end
+
+-- Sends the choices to the server, once the player stops clicking.
+local version = 0
+function RollSettings.Save()
+	version += 1
+	local current = version
+	task.delay(0.8, function()
+		if version == current then
+			local choices = {}
+			for _, name in ipairs(SAVED) do
+				choices[name] = RollSettings[name]
+			end
+			ReplicatedStorage.StoneboundRemotes.SaveSettings:FireServer(choices)
+		end
+	end)
+end
 
 function RollSettings.ShouldAnimate(result)
 	if not RollSettings.Animations then

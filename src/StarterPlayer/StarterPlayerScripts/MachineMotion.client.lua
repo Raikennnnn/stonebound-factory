@@ -13,6 +13,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Config = require(ReplicatedStorage.Shared.Config)
+local Sounds = require(ReplicatedStorage.Shared.Sounds)
 
 local X, Y, Z = Vector3.xAxis, Vector3.yAxis, Vector3.zAxis
 local GEAR = 2.1 -- radians per second of the big gears at full speed
@@ -233,14 +234,9 @@ local function setup(lot)
 			RodLength = (rod.Rest.Position - pin.Position).Magnitude,
 		}
 	end
+	machine.Piston = piston and piston.Rest.Position or root.WorldPosition
 	machine.Rune = bones.anim_platform_rune_spin
 	machine.Up = axis(Y)
-
-	-- The lever swings when the server says it is being pulled.
-	local lever = bones.anim_lever_swing
-	if lever then
-		machine.Lever = { Item = lever, Axis = axis(X), Angle = 0 }
-	end
 
 	-- Dust, sparks and light that follow how hard a machine is working.
 	local function effectPoint(name, position, color, range)
@@ -297,6 +293,23 @@ local function setup(lot)
 	local chimney = lot:FindFirstChild("chimney_cap", true)
 	machine.Steam = chimney and chimney:FindFirstChild("FactorySteam")
 
+	-- Sounds that get louder and faster together with the machine.
+	machine.Loops = {}
+	local function addLoop(group, name, bone)
+		if bones[bone] then
+			local sound = Sounds.Loop(place(bone), name)
+			table.insert(machine.Loops, { Group = group, Sound = sound, Volume = sound.Volume, Speed = sound.PlaybackSpeed })
+			lot.Destroying:Connect(function()
+				sound.Parent:Destroy()
+			end)
+		end
+	end
+	addLoop("Extractor", "Drill", "anim_auger_spin")
+	addLoop("Extractor", "Gears", "anim_flywheel_spin")
+	addLoop("Refinery", "Boiler", "anim_crusher_roller_spin")
+	addLoop("Always", "LotBelt", "anim_conveyor_in_roller_tail_spin")
+	addLoop("Always", "LotBelt", "anim_conveyor_out_roller_tail_spin")
+
 	machines[lot] = machine
 	lot.Destroying:Connect(function()
 		machines[lot] = nil
@@ -328,9 +341,23 @@ local function update(machine, dt)
 			item.Enabled = power > 0.5
 		end
 	end
-	if machine.Steam then
-		machine.Steam.Rate = 3 + 13 * machine.Speeds.Refinery
+	for _, loop in ipairs(machine.Loops) do
+		local speed = machine.Speeds[loop.Group]
+		loop.Sound.Volume = loop.Volume * (0.25 + 0.75 * speed)
+		loop.Sound.PlaybackSpeed = loop.Speed * (0.7 + 0.3 * speed)
 	end
+	if machine.Steam then
+		machine.Steam.Rate = 2 + 5 * machine.Speeds.Refinery
+	end
+	-- One puff from the chimney for every stroke of the piston.
+	local stroke = math.floor(machine.Clocks.Refinery * GEAR / (2 * math.pi))
+	if machine.Stroke and stroke ~= machine.Stroke and machine.Speeds.Refinery > 0.5 then
+		if machine.Steam then
+			machine.Steam:Emit(9)
+		end
+		Sounds.At(machine.Piston, "Chuff")
+	end
+	machine.Stroke = stroke
 
 	local camera = workspace.CurrentCamera
 	if not camera or (camera.CFrame.Position - machine.Center).Magnitude > VIEW_DISTANCE then
@@ -366,13 +393,6 @@ local function update(machine, dt)
 	end
 	if machine.Rune then
 		pose(machine.Rune, turned(machine.Rune, machine.Up, -clocks.Always * 1.8) + machine.Up * math.sin(clocks.Always * 1.6) * 0.35)
-	end
-	local lever = machine.Lever
-	if lever then
-		local model = lot:FindFirstChild("RollLeverModel")
-		local pulled = model and model:GetAttribute("LeverAnimationState") == "Pulling"
-		lever.Angle += ((pulled and math.rad(-58) or 0) - lever.Angle) * math.min(1, dt * (pulled and 9 or 6))
-		pose(lever.Item, turned(lever.Item, lever.Axis, lever.Angle))
 	end
 end
 

@@ -1,6 +1,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
 local WorldBuilder = require(script.Parent.WorldBuilder)
+local SellBooth = require(script.Parent.SellBooth)
 
 local LotService = {}
 local occupied = {}
@@ -33,6 +34,7 @@ function LotService.Assign(player)
 			local model = WorldBuilder.CreateLot(index, player)
 			model.Parent = lotFolder
 			occupied[player] = { Index = index, Model = model }
+			task.spawn(SellBooth.Hire, model, player)
 			return true, index
 		end
 	end

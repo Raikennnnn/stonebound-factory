@@ -1,5 +1,6 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local ServerStorage = game:GetService("ServerStorage")
 
 local Services = script.Parent.Services
@@ -10,6 +11,10 @@ local ProgressionService = require(Services.ProgressionService)
 local LotService = require(Services.LotService)
 local MaterialService = require(Services.MaterialService)
 local StoneModelBuilder = require(Services.StoneModelBuilder)
+local SaveService = require(Services.SaveService)
+local QuestService = require(Services.QuestService)
+local ShardService = require(Services.ShardService)
+local AdminService = require(Services.AdminService)
 
 local remotes = ReplicatedStorage:FindFirstChild("StoneboundRemotes") or Instance.new("Folder")
 remotes.Name = "StoneboundRemotes"
@@ -36,12 +41,20 @@ end
 local Purchase = remoteFunction("Purchase")
 local Skip = remoteFunction("Skip")
 local Equip = remoteFunction("Equip")
-local Upgrade = remoteFunction("Upgrade")
+local UpgradePart = remoteFunction("UpgradePart")
+local Refit = remoteFunction("Refit")
+local ClaimQuest = remoteFunction("ClaimQuest")
+local SkipOrder = remoteFunction("SkipOrder")
+local ClaimNightShift = remoteFunction("ClaimNightShift")
+local Crush = remoteFunction("Crush")
+local ImproveTrait = remoteFunction("ImproveTrait")
 local UpgradeLuck = remoteFunction("UpgradeLuck")
 local UnlockPlatform = remoteFunction("UnlockPlatform")
 local GetState = remoteFunction("GetState")
 local StateUpdated = remoteEvent("StateUpdated")
 local InspectMachine = remoteEvent("InspectMachine")
+local SaveSettings = remoteEvent("SaveSettings")
+local AdminMessage = remoteEvent("AdminMessage")
 remoteEvent("RollResult")
 
 -- Build models for stones without one, then copy them all to clients so the
@@ -60,7 +73,6 @@ local function broadcast(player)
 		StateUpdated:FireClient(
 			player,
 			PlayerDataService.Snapshot(player),
-			ProgressionService.GetUpgradeCost(player),
 			ProgressionService.GetPlatformStates(player)
 		)
 	end
@@ -68,12 +80,43 @@ end
 
 RollingService.Init(PlayerDataService)
 ProgressionService.Init(PlayerDataService)
+QuestService.Init(PlayerDataService)
+ShardService.Init(PlayerDataService, RollingService)
 LotService.Init()
 MachineService.Init(PlayerDataService, broadcast, LotService)
 MaterialService.Init(PlayerDataService, broadcast, function(player, machine, pad)
 	InspectMachine:FireClient(player, machine, pad)
 end)
 MaterialService.Start()
+local function exportProgress(player)
+	local data = PlayerDataService.Export(player)
+	if data then
+		data.Materials = MaterialService.Export(player)
+	end
+	return data
+end
+
+SaveService.Init({
+	Export = function(player)
+		local data = exportProgress(player)
+		if data then
+			data.AdminBackup = AdminService.GetBackup(player)
+		end
+		return data
+	end,
+})
+SaveService.Start()
+AdminService.Init({
+	PlayerDataService = PlayerDataService, RollingService = RollingService, MaterialService = MaterialService,
+	ProgressionService = ProgressionService, QuestService = QuestService, LotService = LotService,
+}, {
+	Broadcast = broadcast,
+	Export = exportProgress,
+	Tell = function(player, response)
+		AdminMessage:FireClient(player, response)
+	end,
+})
+AdminService.Start()
 
 local function moveCharacterToLot(player, character)
 	local lot = LotService.Get(player)
@@ -83,19 +126,45 @@ local function moveCharacterToLot(player, character)
 	end
 end
 
+local loading = {}
+
 local function setupPlayer(player)
-	if PlayerDataService.Get(player) then return end
+	if loading[player] or PlayerDataService.Get(player) then return end
+	loading[player] = true
+	local result, saved = SaveService.Load(player)
+	loading[player] = nil
+	if not player.Parent then
+		SaveService.Save(player, true) -- they left while loading: only gives the save free
+		return
+	end
+	if result == "Failed" then
+		if not RunService:IsStudio() then
+			-- Playing on would look like lost progress, and could cause it.
+			player:Kick("Your factory could not be loaded right now. Nothing was lost. Please join again in a minute.")
+			return
+		end
+		warn("Progress is not saved in this Studio session: " .. tostring(saved))
+	end
+	player:SetAttribute("ProgressSaved", result ~= "Failed")
+
 	PlayerDataService.Initialize(player)
+	if result == "Loaded" then
+		PlayerDataService.Import(player, saved)
+		AdminService.SetBackup(player, saved.AdminBackup)
+	end
 	local assigned, lotIndexOrMessage = LotService.Assign(player)
 	if not assigned then
+		SaveService.Save(player, true)
 		PlayerDataService.Remove(player)
 		player:Kick(lotIndexOrMessage)
 		return
 	end
 	PlayerDataService.SetLotIndex(player, lotIndexOrMessage)
 	local lot = LotService.Get(player)
-	lot.Model:SetAttribute("PlatformCount", 1)
-	MaterialService.Register(player, lot.Model, lot.Index or lotIndexOrMessage)
+	lot.Model:SetAttribute("PlatformCount", PlayerDataService.Get(player).PlatformCount)
+	MaterialService.Register(player, lot.Model, lot.Index or lotIndexOrMessage, result == "Loaded" and saved.Materials or nil)
+
+	QuestService.Refresh(player)
 
 	player.CharacterAdded:Connect(function(character)
 		task.wait(0.25)
@@ -114,10 +183,17 @@ for _, player in ipairs(Players:GetPlayers()) do
 end
 
 Players.PlayerRemoving:Connect(function(player)
+	-- Reads the progress at once and writes it in the background.
+	task.spawn(SaveService.Save, player, true)
 	RollingService.Clear(player)
 	MaterialService.Clear(player)
+	AdminService.Clear(player)
 	LotService.Release(player)
 	PlayerDataService.Remove(player)
+end)
+
+SaveSettings.OnServerEvent:Connect(function(player, settings)
+	PlayerDataService.SetSettings(player, settings)
 end)
 
 Purchase.OnServerInvoke = function(player, platformNumber)
@@ -146,11 +222,59 @@ Equip.OnServerInvoke = function(player, uid, slot, assignment)
 	return { Ok = ok, Message = message or "Equipment updated." }
 end
 
-Upgrade.OnServerInvoke = function(player)
-	local response = ProgressionService.UpgradeFactory(player)
-	broadcast(player)
-	return response
+-- Runs an action, then sends the player their new state.
+local function answer(remote, action)
+	remote.OnServerInvoke = function(player, ...)
+		if not PlayerDataService.Get(player) then
+			return { Ok = false, Message = "Your factory is still loading." }
+		end
+		local response = action(player, ...)
+		MaterialService.PublishParts(player)
+		broadcast(player)
+		return response
+	end
 end
+
+answer(UpgradePart, ProgressionService.UpgradePart)
+answer(ClaimQuest, QuestService.Claim)
+answer(SkipOrder, QuestService.SkipOrder)
+answer(ImproveTrait, ShardService.Improve)
+answer(Crush, function(player, what)
+	if what == "Duplicates" then
+		return ShardService.CrushDuplicates(player)
+	end
+	return ShardService.Crush(player, what)
+end)
+answer(Refit, function(player)
+	local response = ProgressionService.Refit(player)
+	if response.Ok then
+		RollingService.SkipAll(player)
+		LotService.Get(player).Model:SetAttribute("PlatformCount", 1)
+	end
+	return response
+end)
+answer(ClaimNightShift, function(player)
+	local profile = PlayerDataService.Get(player)
+	local shift = profile.NightShift
+	if not shift then
+		return { Ok = false, Message = "Nothing is waiting." }
+	end
+	profile.NightShift = nil
+	PlayerDataService.AddCredits(player, shift.Credits)
+	return { Ok = true, Message = string.format("+%d Credits from the night shift.", shift.Credits) }
+end)
+
+-- New day, or a new customer.
+task.spawn(function()
+	while true do
+		task.wait(5)
+		for player in pairs(PlayerDataService.Profiles()) do
+			if QuestService.Refresh(player) then
+				broadcast(player)
+			end
+		end
+	end
+end)
 
 UpgradeLuck.OnServerInvoke = function(player)
 	local response = ProgressionService.UpgradeLuck(player)
@@ -172,7 +296,6 @@ end
 GetState.OnServerInvoke = function(player)
 	return {
 		Snapshot = PlayerDataService.Snapshot(player),
-		UpgradeCost = ProgressionService.GetUpgradeCost(player),
 		Platforms = ProgressionService.GetPlatformStates(player),
 	}
 end

@@ -11,14 +11,15 @@ StateStore.Snapshot = {
 	Credits = 0,
 	Ore = 0,
 	Shards = 0,
-	FactoryLevel = 1,
+	Parts = {},
+	Refits = 0,
+	Quests = {},
 	LotIndex = nil,
 	UnlockedPlatforms = {},
 	Inventory = {},
 	DiscoveredStones = {},
-	Equipped = { nil, nil, nil },
+	Equipped = {},
 }
-StateStore.UpgradeCost = 0
 StateStore.Platforms = {}
 StateStore.PendingRoll = nil
 StateStore.Ready = false
@@ -50,13 +51,6 @@ function StateStore.SetSnapshot(snapshot)
 	changedEvent:Fire("Snapshot")
 end
 
-function StateStore.SetUpgradeCost(cost)
-	if cost then
-		StateStore.UpgradeCost = cost
-		changedEvent:Fire("UpgradeCost")
-	end
-end
-
 function StateStore.SetPlatforms(platforms)
 	if platforms then
 		StateStore.Platforms = platforms
@@ -73,7 +67,7 @@ function StateStore.GetEquippedStones()
 	local list = {}
 	local equipped = StateStore.Snapshot.Equipped or {}
 	local inventory = StateStore.Snapshot.Inventory or {}
-	for slot = 1, 3 do
+	for slot = 1, Config.MaxEquipmentSlots do
 		local uid = equipped[slot]
 		local found
 		if uid then
@@ -84,7 +78,7 @@ function StateStore.GetEquippedStones()
 				end
 			end
 		end
-		list[slot] = found
+		table.insert(list, found)
 	end
 	return list
 end
@@ -98,10 +92,20 @@ function StateStore.FindStone(uid)
 	return nil
 end
 
+-- The machine a stone is in, or nil.
+function StateStore.GetMachineOf(uid)
+	for slot = 1, Config.MaxEquipmentSlots do
+		if (StateStore.Snapshot.Equipped or {})[slot] == uid then
+			return Config.GetSlotMachine(slot), slot
+		end
+	end
+	return nil
+end
+
 -- Trait totals from the equipped stones for one machine, for display only.
 function StateStore.GetMachineTotals(machine)
 	local totals = Config.NewTraitTotals()
-	for slot = 1, 3 do
+	for slot = 1, Config.MaxEquipmentSlots do
 		local uid = (StateStore.Snapshot.Equipped or {})[slot]
 		local stone = uid and StateStore.FindStone(uid)
 		if stone then

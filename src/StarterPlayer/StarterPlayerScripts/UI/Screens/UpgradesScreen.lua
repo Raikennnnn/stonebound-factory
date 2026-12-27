@@ -1,5 +1,6 @@
 -- Upgrades window, opened by the top-left MENU button.
--- One card each for the factory level, Luck, and the roll-platform count.
+-- One card each for Luck, the roll platforms, and the Great Refit. Machine
+-- parts have their own window, opened by FACTORY.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
@@ -14,21 +15,20 @@ local Notifications = require(script.Parent.Parent:WaitForChild("Notifications")
 
 local UpgradesScreen = {}
 
-local WINDOW_SIZE = Vector2.new(640, 560)
-local CARD_HEIGHT = 136
+local WINDOW_SIZE = Vector2.new(660, 590)
+local CARD_HEIGHT = 142
 local BUTTON_WIDTH = 168
 local MAX_PLATFORMS = 6
 
 local function upgradeCard(parent, title, accent, layoutOrder)
 	local card = UIKit.Panel({
 		Size = UDim2.new(1, 0, 0, CARD_HEIGHT),
-		Color = Theme.Colors.PanelAlt,
-		Transparency = 0.25,
+		Ornate = true,
 		StrokeColor = accent,
 		LayoutOrder = layoutOrder,
 		Parent = parent,
 	})
-	UIKit.Padding(card, 16)
+	UIKit.Padding(card, 18)
 	UIKit.Label({
 		Size = UDim2.new(1, -(BUTTON_WIDTH + 16), 0, 24),
 		Text = title,
@@ -89,36 +89,45 @@ function UpgradesScreen.New(parent, options)
 	})
 	UIKit.ListLayout(body, Enum.FillDirection.Vertical, 12)
 
-	local _, factoryValue, factoryDetail, factoryButton = upgradeCard(body, "Factory Level", Theme.Colors.Accent, 1)
-	local _, luckValue, luckDetail, luckButton = upgradeCard(body, "Luck", Theme.Colors.Success, 2)
-	local platformCard, platformValue, platformDetail, platformButton = upgradeCard(body, "Roll Platforms", Theme.Colors.AccentAlt, 3)
+	local _, luckValue, luckDetail, luckButton = upgradeCard(body, "Luck", Theme.Colors.Success, 1)
+	local platformCard, platformValue, platformDetail, platformButton = upgradeCard(body, "Roll Platforms", Theme.Colors.AccentAlt, 2)
+	local _, refitValue, refitDetail, refitButton = upgradeCard(body, "The Great Refit", Theme.Colors.Magenta, 3)
 
-	-- One pip per platform, filled as they are added.
-	local pipRow = UIKit.New("Frame", {
-		Size = UDim2.new(1, -(BUTTON_WIDTH + 16), 0, 8),
-		Position = UDim2.new(0, 0, 1, -8),
-		BackgroundTransparency = 1,
+	-- One segment per platform, filled as they are added.
+	local _, setPlatformBar = UIKit.Bar({
+		Size = UDim2.new(1, -(BUTTON_WIDTH + 16), 0, 20),
+		Position = UDim2.new(0, 0, 1, -16),
+		Color = Theme.Colors.AccentAlt,
+		Segments = MAX_PLATFORMS,
 		Parent = platformCard,
 	})
-	UIKit.ListLayout(pipRow, Enum.FillDirection.Horizontal, 6)
-	local pips = {}
-	for index = 1, MAX_PLATFORMS do
-		local pip = UIKit.New("Frame", {
-			Size = UDim2.new(1 / MAX_PLATFORMS, -5, 1, 0),
-			BorderSizePixel = 0,
-			LayoutOrder = index,
-			Parent = pipRow,
-		})
-		UIKit.Corner(pip, Theme.CornerPill)
-		pips[index] = pip
-	end
+	local refitCard = refitButton.Parent
+	local _, setRefitBar = UIKit.Bar({
+		Size = UDim2.new(1, -(BUTTON_WIDTH + 16), 0, 20),
+		Position = UDim2.new(0, 0, 1, -16),
+		Color = Theme.Colors.Magenta,
+		Parent = refitCard,
+	})
 
 	local nextPlatform
 
-	factoryButton.MouseButton1Click:Connect(function()
-		if UIKit.IsEnabled(factoryButton) then
-			notify(RemoteBridge.RequestUpgrade(), "Upgrade failed.")
+	refitButton.MouseButton1Click:Connect(function()
+		if not UIKit.IsEnabled(refitButton) then
+			return
 		end
+		local refits = StateStore.Snapshot.Refits or 0
+		Modals.OpenConfirmation({
+			Title = "Rebuild the whole factory?",
+			Message = string.format(
+				"You LOSE: Credits, machine levels, Luck levels and extra platforms.\nYou KEEP: every stone, the Index, Shards and quests.\nYou GET: +%d%% stone value and +%d%% Luck, forever.",
+				Config.Refit.ValueBonus * 100, Config.Refit.Luck
+			),
+			ConfirmText = refits == 0 and "REBUILD" or "REBUILD AGAIN",
+			DangerConfirm = true,
+			OnConfirm = function()
+				notify(RemoteBridge.RequestRefit(), "The refit did not work.")
+			end,
+		})
 	end)
 
 	luckButton.MouseButton1Click:Connect(function()
@@ -147,19 +156,16 @@ function UpgradesScreen.New(parent, options)
 	function screen:Refresh()
 		local snapshot = StateStore.Snapshot
 		local credits = snapshot.Credits or 0
-		local cost = StateStore.UpgradeCost
-		local level = snapshot.FactoryLevel or 1
 		local hasStarter = snapshot.StarterStonePurchased == true
 
-		factoryValue.Text = string.format("Level %d → %d", level, level + 1)
-		factoryDetail.Text = hasStarter
-			and "+25% base machine speed and sale value per level."
-			or "Pull the lever and buy your Cobble Stone first."
-		setButton(
-			factoryButton,
-			hasStarter and string.format("UPGRADE\n%s Credits", Format.Price(cost)) or "LOCKED",
-			hasStarter and credits >= cost
-		)
+		local refits = snapshot.Refits or 0
+		local built, need = Config.GetPartTotal(snapshot.Parts or {}), Config.GetRefitNeed(refits)
+		refitValue.Text = string.format("%d / %d machine levels", math.min(built, need), need)
+		refitDetail.Text = refits > 0
+			and string.format("Done %d time%s: +%d%% value now. Rebuild for +%d%% more.", refits, refits == 1 and "" or "s", refits * Config.Refit.ValueBonus * 100, Config.Refit.ValueBonus * 100)
+			or string.format("Rebuild from scratch for +%d%% value forever. Stones stay.", Config.Refit.ValueBonus * 100)
+		setRefitBar(built / need)
+		setButton(refitButton, built >= need and "START REFIT" or "NOT YET", built >= need)
 
 		local luck = snapshot.BaseLuck or Config.StartingLuck
 		local luckCost = Config.GetLuckUpgradeCost(snapshot.LuckLevel or 0)
@@ -179,9 +185,7 @@ function UpgradesScreen.New(parent, options)
 			end
 		end
 		platformValue.Text = string.format("%d / %d", count, MAX_PLATFORMS)
-		for index, pip in ipairs(pips) do
-			pip.BackgroundColor3 = index <= count and Theme.Colors.AccentAlt or Theme.Colors.Disabled
-		end
+		setPlatformBar(count / MAX_PLATFORMS)
 		if nextPlatform then
 			platformDetail.Text = "Each platform reveals one more stone per lever pull."
 			setButton(

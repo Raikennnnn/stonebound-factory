@@ -6,6 +6,8 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Format = {}
 
 local SUFFIXES = {
+	{ 1e21, "Sx" },
+	{ 1e18, "Qi" },
 	{ 1e15, "Qa" },
 	{ 1e12, "T" },
 	{ 1e9, "B" },
@@ -44,6 +46,12 @@ end
 -- "1 in 2,300", or nil for stones that were not a random roll.
 function Format.Odds(odds)
 	return odds and "1 in " .. Format.Commas(math.max(1, math.floor(odds + 0.5))) or nil
+end
+
+-- What an ore does to the stones of its machine: "x1.25 stone value"
+function Format.Power(stone)
+	local ore = Config.GetStone(stone.Id)
+	return ore and Config.PowerText(ore.Power) .. " stone value" or ""
 end
 
 -- "Midas Touch (x3 Value), +12% Speed", or "No traits".

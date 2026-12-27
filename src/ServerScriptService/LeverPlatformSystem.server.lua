@@ -1,5 +1,8 @@
-local TweenService = game:GetService("TweenService")
-local RunService = game:GetService("RunService")
+-- Rolling at the lever, and buying the stones that appear on the platforms.
+-- The server decides results and says when things happen, through attributes.
+-- The RollVisuals script on each client moves the lever and the stones.
+
+local Debris = game:GetService("Debris")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 local ServerStorage = game:GetService("ServerStorage")
@@ -8,6 +11,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local RollingService = require(ServerScriptService.Services.RollingService)
 local PlayerDataService = require(ServerScriptService.Services.PlayerDataService)
 local ProgressionService = require(ServerScriptService.Services.ProgressionService)
+local RollStation = require(ServerScriptService.Services.RollStation)
 
 local remotes = ReplicatedStorage:WaitForChild("StoneboundRemotes")
 local StateUpdated = remotes:WaitForChild("StateUpdated")
@@ -15,7 +19,7 @@ local RollResult = remotes:WaitForChild("RollResult")
 
 local ROLL_DURATION = 2.3
 local REROLL_COOLDOWN = 5
-local SHUFFLE_FINAL_WINDOW = 0.24
+local STONE_HEIGHT = 3.1 -- above the pedestal; RollVisuals uses the same
 local registeredLots = setmetatable({}, { __mode = "k" })
 
 local function rarityColor(rarityName)
@@ -46,24 +50,10 @@ local function announceState(player)
 		StateUpdated:FireClient(
 			player,
 			PlayerDataService.Snapshot(player),
-			ProgressionService.GetUpgradeCost(player),
 			ProgressionService.GetPlatformStates(player)
 		)
 	end
 end
-
-local SHUFFLE_VISUAL_NAMES = {
-	"Cobble Stone",
-	"River Pebble",
-	"Coal Chunk",
-	"Copper Nodule",
-	"Slate Shard",
-	"Ironstone",
-	"Blue Quartz",
-	"Ember Geode",
-	"Sunstone",
-	"Eclipse Fragment",
-}
 
 local function visualParts(visual)
 	if visual:IsA("BasePart") then
@@ -328,57 +318,14 @@ local function registerLot(lot)
 	end
 	registeredLots[lot] = true
 
-	local leverPivotPart = leverModel and leverModel:FindFirstChild("lever_trunnion", true)
-	leverPivotPart = leverPivotPart or leverBase
-	local leverPivot = leverPivotPart.Position
-	local leverAxis = leverArm.CFrame.XVector
-	local leverMotionParts = {}
-	local addedParts = {}
-
-	local function addLeverMovingPart(movingPart)
-		if not movingPart or not movingPart:IsA("BasePart") or addedParts[movingPart] then return end
-		addedParts[movingPart] = true
-		movingPart.CanCollide = true
-		movingPart.CanQuery = true
-		movingPart.CanTouch = true
-
-		local drivingJoint
-		for _, descendant in ipairs(lot:GetDescendants()) do
-			if descendant:IsA("Motor6D") and descendant.Part1 == movingPart then
-				drivingJoint = descendant
-				break
-			end
-		end
-
-		local motion = {
-			Part = movingPart,
-			Joint = drivingJoint,
-			OriginalCFrame = movingPart.CFrame,
-			OriginalTransform = drivingJoint and drivingJoint.Transform or nil,
-			OriginalAnchored = movingPart.Anchored,
-			OriginalJointEnabled = drivingJoint and drivingJoint.Enabled or nil,
-		}
-		if drivingJoint and drivingJoint.Part0 then
-			movingPart.Anchored = false
-		else
-			movingPart.Anchored = true
-		end
-		table.insert(leverMotionParts, motion)
+	for _, part in ipairs({ leverBase, leverArm }) do
+		part.CanCollide = true
+		part.CanQuery = true
+		part.CanTouch = true
 	end
-
 	leverBase.Anchored = true
-	leverBase.CanCollide = true
-	leverBase.CanQuery = true
-	leverBase.CanTouch = true
-	addLeverMovingPart(leverArm)
-	if leverModel then
-		addLeverMovingPart(leverModel:FindFirstChild("lever_knob", true))
-		addLeverMovingPart(leverModel:FindFirstChild("lever_handle", true))
-	end
 
-	leverModel:SetAttribute("LeverMotionPartCount", #leverMotionParts)
-
-	local prompt =leverBase:FindFirstChildOfClass("ProximityPrompt") or Instance.new("ProximityPrompt")
+	local prompt = leverBase:FindFirstChildOfClass("ProximityPrompt") or Instance.new("ProximityPrompt")
 	prompt.Name = "RollPrompt"
 	prompt.ActionText = "Hold to Roll"
 	prompt.ObjectText = "Stone Lever"
@@ -390,42 +337,15 @@ local function registerLot(lot)
 	prompt.MaxActivationDistance = 10
 	prompt.RequiresLineOfSight = false
 	prompt.Parent = leverBase
-	local rollAnchor = (platformEntries[1] and platformEntries[1].Anchor) or leverBase
-	local oldRollSound = rollAnchor:FindFirstChild("StoneRollSound")
-	if oldRollSound then oldRollSound:Destroy() end
-	local rollSound = Instance.new("Sound")
-	rollSound.Name = "StoneRollSound"
-	rollSound.SoundId = "rbxassetid://9125875480"
-	rollSound.Volume = 0.28
-	rollSound.PlaybackSpeed = 1.08
-	rollSound.Looped = false
-	rollSound.RollOffMode = Enum.RollOffMode.InverseTapered
-	rollSound.RollOffMinDistance = 5
-	rollSound.RollOffMaxDistance = 48
-	rollSound.Parent = rollAnchor
-
-
 	local station = {
 		Lot = lot,
 		OwnerUserId = ownerUserId,
-		LeverBase = leverBase,
-		LeverArm = leverArm,
-		OriginalArmCFrame = leverArm.CFrame,
-		LeverModel = leverModel,
-		LeverPivot = leverPivot,
-		LeverAxis = leverAxis,
-		LeverMotionParts = leverMotionParts,
 		Prompt = prompt,
-		RollSound = rollSound,
 		Platforms = platformEntries,
-		IsAnimatingLever = false,
 		IsRolling = false,
 		NextRollAt = 0,
 		RollToken = 0,
-		RollingFolder = nil,
-		RollingConnection = nil,
 		FloatingFolder = nil,
-		FloatingConnection = nil,
 		ActiveRolls = {},
 	}
 
@@ -440,53 +360,13 @@ local function registerLot(lot)
 		local entry = station.Platforms[number]
 		if not entry then return nil end
 		local anchor = entry.Anchor
-		return anchor.Position + Vector3.new(0, anchor.Size.Y / 2 + 4, 0)
+		return anchor.Position + Vector3.new(0, STONE_HEIGHT, 0)
 	end
 
 	local function refreshPlatforms()
 		local player = ownerPlayer()
 		local profile = player and PlayerDataService.Get(player)
-		local count = profile and profile.PlatformCount or lot:GetAttribute("PlatformCount") or 1
-		for number, entry in pairs(station.Platforms) do
-			local active = number <= count
-			entry.Model:SetAttribute("Unlocked", active)
-			for _, piece in ipairs(entry.Model:GetDescendants()) do
-				if piece:IsA("BasePart") and piece ~= entry.Anchor then
-					piece.CanCollide = active
-					piece.Color = active and Color3.fromRGB(38, 155, 195) or Color3.fromRGB(50, 58, 70)
-					piece.Material = Enum.Material.Metal
-					piece.Transparency = active and 0.05 or 0.3
-				end
-			end
-			local lock = entry.Anchor:FindFirstChild("LockLabel")
-				or entry.Model:FindFirstChild("LockLabel", true)
-			if lock and lock:IsA("BillboardGui") then lock.Enabled = not active end
-			local light = entry.Anchor:FindFirstChild("PlatformGlow")
-			if not light then
-				light = Instance.new("PointLight")
-				light.Name = "PlatformGlow"
-				light.Color = Color3.fromRGB(70, 210, 255)
-				light.Brightness = 0.65
-				light.Range = 13
-				light.Parent = entry.Anchor
-			end
-			light.Enabled = active
-		end
-	end
-
-	local function stopRollingEffect()
-		if station.RollSound and station.RollSound.Playing then
-			station.RollSound:Stop()
-		end
-		lot:SetAttribute("StoneRollSoundState", "Idle")
-		if station.RollingConnection then
-			station.RollingConnection:Disconnect()
-			station.RollingConnection = nil
-		end
-		if station.RollingFolder then
-			station.RollingFolder:Destroy()
-			station.RollingFolder = nil
-		end
+		RollStation.Show(lot, profile and profile.PlatformCount or lot:GetAttribute("PlatformCount") or 1)
 	end
 
 	local function updatePrompt()
@@ -511,10 +391,6 @@ local function registerLot(lot)
 	end
 
 	local function stopFloating()
-		if station.FloatingConnection then
-			station.FloatingConnection:Disconnect()
-			station.FloatingConnection = nil
-		end
 		if station.FloatingFolder then
 			station.FloatingFolder:Destroy()
 			station.FloatingFolder = nil
@@ -526,213 +402,14 @@ local function registerLot(lot)
 	local function removeFloating(number)
 		local data = station.ActiveRolls[number]
 		if data then
-			if data.Stone then data.Stone:Destroy() end
-			if data.InfoAnchor then data.InfoAnchor:Destroy() end
+			-- Clients show the stone flying to its buyer before it goes.
+			data.Prompt:Destroy()
+			data.InfoAnchor:Destroy()
+			data.Stone:SetAttribute("Bought", true)
+			Debris:AddItem(data.Stone, 1)
 		end
 		station.ActiveRolls[number] = nil
 		updatePrompt()
-	end
-
-	local function leverTargetWorld(motion, angle)
-		local pivotFrame = CFrame.new(station.LeverPivot)
-		local rotation = CFrame.fromAxisAngle(station.LeverAxis, angle)
-		return pivotFrame * rotation * pivotFrame:Inverse() * motion.OriginalCFrame
-	end
-
-	local function pauseEmbeddedTracks()
-		local paused = {}
-		local animator = station.Lot:FindFirstChildWhichIsA("Animator", true)
-		if animator then
-			for _, track in ipairs(animator:GetPlayingAnimationTracks()) do
-				table.insert(paused, {
-					Track = track,
-					TimePosition = track.TimePosition,
-					Speed = track.Speed,
-					Looped = track.Looped,
-					Priority = track.Priority,
-				})
-				track:Stop(0)
-			end
-		end
-		return paused
-	end
-
-	local function resumeEmbeddedTracks(paused)
-		local resumed = 0
-		for _, state in ipairs(paused) do
-			local track = state.Track
-			if track then
-				local ok = pcall(function()
-					track.Looped = state.Looped
-					track.Priority = state.Priority
-					track.TimePosition = state.TimePosition
-					track:Play(0)
-					track:AdjustSpeed(state.Speed)
-				end)
-				if ok then resumed += 1 end
-			end
-		end
-		return resumed
-	end
-
-	local function animateLever()
-		if station.IsAnimatingLever then return end
-		station.IsAnimatingLever = true
-		local animationStartedAt = os.clock()
-		local pausedTracks = pauseEmbeddedTracks()
-		if station.LeverModel then
-			station.LeverModel:SetAttribute(
-				"LeverAnimationPlayCount",
-				(station.LeverModel:GetAttribute("LeverAnimationPlayCount") or 0) + 1
-			)
-			station.LeverModel:SetAttribute("LeverAnimationState", "Pulling")
-			station.LeverModel:SetAttribute("LeverTracksPaused", #pausedTracks)
-		end
-
-		for _, motion in ipairs(station.LeverMotionParts) do
-			if motion.Joint then motion.Joint.Enabled = false end
-			motion.Part.Anchored = true
-		end
-
-		local function runLeverPose(angle, info)
-			local targets = {}
-			for _, motion in ipairs(station.LeverMotionParts) do
-				targets[motion] = leverTargetWorld(motion, angle)
-			end
-
-			local driver = Instance.new("NumberValue")
-			driver.Value = 0
-			driver.Parent = station.LeverModel or station.Lot
-			local connection = driver.Changed:Connect(function(alpha)
-				for _, motion in ipairs(station.LeverMotionParts) do
-					local target = targets[motion]
-					if target then
-						motion.Part.CFrame = motion.OriginalCFrame:Lerp(target, alpha)
-					end
-				end
-			end)
-			local tween = TweenService:Create(driver, info, { Value = 1 })
-			tween:Play()
-			tween.Completed:Wait()
-			connection:Disconnect()
-			driver:Destroy()
-		end
-
-		runLeverPose(math.rad(-58), TweenInfo.new(0.42, Enum.EasingStyle.Quad, Enum.EasingDirection.Out))
-		task.wait(0.16)
-
-		if station.LeverModel then
-			station.LeverModel:SetAttribute("LeverAnimationState", "Returning")
-		end
-		runLeverPose(0, TweenInfo.new(0.58, Enum.EasingStyle.Back, Enum.EasingDirection.Out))
-
-		for _, motion in ipairs(station.LeverMotionParts) do
-			if motion.Joint then
-				motion.Joint.Transform = motion.OriginalTransform or CFrame.identity
-				motion.Joint.Enabled = motion.OriginalJointEnabled
-			end
-			motion.Part.Anchored = motion.OriginalAnchored
-			motion.Part.CFrame = motion.OriginalCFrame
-		end
-
-		local resumedTracks = resumeEmbeddedTracks(pausedTracks)
-		if station.LeverModel then
-			station.LeverModel:SetAttribute("LeverTracksResumed", resumedTracks)
-			station.LeverModel:SetAttribute("LeverAnimationLastDuration", os.clock() - animationStartedAt)
-			station.LeverModel:SetAttribute("LeverAnimationState", "Idle")
-		end
-		station.IsAnimatingLever = false
-	end
-
-	local function createRollingEffect(token, platformCount, results)
-		stopRollingEffect()
-		local folder = Instance.new("Folder")
-		folder.Name = "RollingStonesEffect"
-		folder.Parent = lot
-		station.RollingFolder = folder
-		local groups = {}
-
-		local function setVisualVisible(visual, visible)
-			for _, part in ipairs(visualParts(visual)) do
-				part.Transparency = visible and 0 or 1
-			end
-		end
-
-		local function showPoolVisual(entry, index)
-			if entry.Visual then setVisualVisible(entry.Visual, false) end
-			entry.Visual = entry.Pool[index]
-			setVisualVisible(entry.Visual, true)
-		end
-
-		for platformNumber = 1, platformCount do
-			local center = platformCenter(platformNumber)
-			if center then
-				local entry = {
-					Center = center,
-					Index = ((platformNumber - 1) * 2) % #SHUFFLE_VISUAL_NAMES,
-					NextSwapAt = 0,
-					Visual = nil,
-					Pool = {},
-					FinalResult = results and results[platformNumber],
-					ShowingFinal = false,
-				}
-				groups[platformNumber] = entry
-				for index, stoneName in ipairs(SHUFFLE_VISUAL_NAMES) do
-					local visual = createStoneVisual(
-						{ Name = stoneName, Rarity = "Common", Mutation = "None" },
-						string.format("P%d_ShuffleOption_%d", platformNumber, index),
-						folder
-					)
-					setStoneAppearance(visual, { Rarity = "Common", Mutation = "None" })
-					setVisualVisible(visual, false)
-					setVisualCFrame(visual, CFrame.new(center))
-					entry.Pool[index] = visual
-				end
-			end
-		end
-
-		local started = os.clock()
-		station.RollingConnection = RunService.Heartbeat:Connect(function()
-			if token ~= station.RollToken or not folder.Parent then
-				stopRollingEffect()
-				return
-			end
-			local elapsed = os.clock() - started
-			local progress = math.clamp(elapsed / ROLL_DURATION, 0, 1)
-			for platformNumber, entry in pairs(groups) do
-				if elapsed >= entry.NextSwapAt then
-					local finalWindow = elapsed >= ROLL_DURATION - SHUFFLE_FINAL_WINDOW
-					if finalWindow and entry.FinalResult then
-						if not entry.ShowingFinal then
-							if entry.Visual then setVisualVisible(entry.Visual, false) end
-							entry.Visual = createStoneVisual(
-								entry.FinalResult,
-								string.format("P%d_ShufflingStone", platformNumber),
-								folder
-							)
-							setStoneAppearance(entry.Visual, entry.FinalResult)
-							entry.ShowingFinal = true
-						end
-						entry.NextSwapAt = math.huge
-					else
-						entry.Index = (entry.Index % #SHUFFLE_VISUAL_NAMES) + 1
-						showPoolVisual(entry, entry.Index)
-						local interval = 0.075 + (progress ^ 3) * 0.22
-						entry.NextSwapAt = elapsed + interval
-					end
-				end
-
-				if entry.Visual and entry.Visual.Parent then
-					local bob = math.sin(elapsed * 7 + platformNumber) * 0.2
-					local spin = elapsed * (5.2 - progress * 2.6)
-					setVisualCFrame(
-						entry.Visual,
-						CFrame.new(entry.Center + Vector3.new(0, bob, 0))
-							* CFrame.Angles(elapsed * 0.8, spin, elapsed * 0.35)
-					)
-				end
-			end
-		end)
 	end
 
 	local function createFloatingResults(player, results, token)
@@ -749,6 +426,8 @@ local function registerLot(lot)
 				local stone = createStoneVisual(result, "FloatingStone_" .. number, folder)
 				setStoneAppearance(stone, result)
 				setVisualCFrame(stone, CFrame.new(center))
+				stone:SetAttribute("Center", center)
+				stone:SetAttribute("Rarity", result.Rarity)
 				local stoneRoot = visualRootPart(stone)
 				if not stoneRoot then
 					stone:Destroy()
@@ -771,11 +450,12 @@ local function registerLot(lot)
 				light.Color = rarityColor(result.Rarity)
 				light.Brightness = 1.1
 				light.Range = 12
+				light.Name = "StoneLight"
 				light.Parent = stoneRoot
 
 				local infoGui = Instance.new("BillboardGui")
 				infoGui.Name = "StoneInfo"
-				infoGui.Size = UDim2.fromOffset(340, 84)
+				infoGui.Size = UDim2.fromOffset(340, 104)
 				infoGui.StudsOffsetWorldSpace = Vector3.new(0, 3.4, 0)
 				infoGui.AlwaysOnTop = true
 				infoGui.MaxDistance = 100
@@ -789,6 +469,10 @@ local function registerLot(lot)
 				info.Text = string.format("%s\n%s", displayName, result.Rarity)
 				if result.Odds then
 					info.Text ..= string.format("  •  1 in %s", commaNumber(math.floor(result.Odds + 0.5)))
+				end
+				local ore = Config.GetStone(result.Id)
+				if ore then
+					info.Text ..= string.format("\n%s stone value", Config.PowerText(ore.Power))
 				end
 				local special = specialTrait(result.Traits)
 				if special then
@@ -827,9 +511,8 @@ local function registerLot(lot)
 				station.ActiveRolls[number] = {
 					Stone = stone,
 					Result = result,
-					Center = center,
 					InfoAnchor = infoAnchor,
-					StartedAt = os.clock(),
+					Prompt = buy,
 				}
 
 				buy.Triggered:Connect(function(triggeringPlayer)
@@ -849,32 +532,11 @@ local function registerLot(lot)
 			end
 		end
 
-		station.FloatingConnection = RunService.Heartbeat:Connect(function()
-			if token ~= station.RollToken or not folder.Parent then
-				stopFloating()
-				return
-			end
-			for number, data in pairs(station.ActiveRolls) do
-				local stone = data.Stone
-				if stone and stone.Parent then
-					local elapsed = os.clock() - data.StartedAt
-					local bob = math.sin(elapsed * 2.4) * 0.3
-					setVisualCFrame(
-						stone,
-						CFrame.new(data.Center + Vector3.new(0, bob, 0))
-							* CFrame.Angles(elapsed * 1.2, elapsed * 2.1, elapsed * 0.8)
-					)
-				else
-					station.ActiveRolls[number] = nil
-				end
-			end
-		end)
 		updatePrompt()
 	end
 
 	local function finishRoll(player, token, response)
 		if token ~= station.RollToken then return end
-		stopRollingEffect()
 		station.IsRolling = false
 		if response and response.Ok and response.Results then
 			station.NextRollAt = os.clock() + REROLL_COOLDOWN
@@ -922,14 +584,9 @@ local function registerLot(lot)
 		local token = station.RollToken
 		station.Prompt.ActionText = "Rolling..."
 		station.Prompt.ObjectText = string.format("%d active platform%s", count, count == 1 and "" or "s")
-		task.spawn(animateLever)
-		createRollingEffect(token, count, response.Results)
-		if station.RollSound then
-			station.RollSound.TimePosition = 0
-			station.RollSound:Play()
-			lot:SetAttribute("StoneRollSoundState", "Rolling")
-			lot:SetAttribute("StoneRollSoundPlayCount", (lot:GetAttribute("StoneRollSoundPlayCount") or 0) + 1)
-		end
+		lot:SetAttribute("RollSeconds", ROLL_DURATION)
+		lot:SetAttribute("RollPlatformsActive", count)
+		lot:SetAttribute("RollStartedAt", workspace:GetServerTimeNow())
 		task.delay(ROLL_DURATION, function()
 			finishRoll(player, token, response)
 		end)
@@ -941,6 +598,8 @@ local function registerLot(lot)
 	end)
 
 	lot:GetAttributeChangedSignal("PlatformCount"):Connect(refreshPlatforms)
+	-- After a refit the stones on the platforms are no longer for sale.
+	lot:GetAttributeChangedSignal("Refits"):Connect(stopFloating)
 	refreshPlatforms()
 end
 

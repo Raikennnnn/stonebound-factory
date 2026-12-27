@@ -23,9 +23,6 @@ local function applyState(response)
 	if response and response.Snapshot then
 		StateStore.SetSnapshot(response.Snapshot)
 	end
-	if response and response.UpgradeCost then
-		StateStore.SetUpgradeCost(response.UpgradeCost)
-	end
 	if response and response.Platforms then
 		StateStore.SetPlatforms(response.Platforms)
 	end
@@ -40,17 +37,19 @@ function RemoteBridge.Init()
 	RemoteBridge.Purchase = remotes:WaitForChild("Purchase")
 	RemoteBridge.Skip = remotes:WaitForChild("Skip")
 	RemoteBridge.Equip = remotes:WaitForChild("Equip")
-	RemoteBridge.Upgrade = remotes:WaitForChild("Upgrade")
+	for _, name in ipairs({ "UpgradePart", "Refit", "ClaimQuest", "SkipOrder", "ClaimNightShift", "Crush", "ImproveTrait" }) do
+		RemoteBridge[name] = remotes:WaitForChild(name)
+	end
 	RemoteBridge.UpgradeLuck = remotes:WaitForChild("UpgradeLuck")
 	RemoteBridge.UnlockPlatform = remotes:WaitForChild("UnlockPlatform")
 	RemoteBridge.GetState = remotes:WaitForChild("GetState")
 	RemoteBridge.StateUpdated = remotes:WaitForChild("StateUpdated")
 	RemoteBridge.RollResult = remotes:WaitForChild("RollResult")
 	RemoteBridge.InspectMachine = remotes:WaitForChild("InspectMachine")
+	RemoteBridge.AdminMessage = remotes:WaitForChild("AdminMessage")
 
-	RemoteBridge.StateUpdated.OnClientEvent:Connect(function(snapshot, cost, platforms)
+	RemoteBridge.StateUpdated.OnClientEvent:Connect(function(snapshot, platforms)
 		StateStore.SetSnapshot(snapshot)
-		StateStore.SetUpgradeCost(cost)
 		StateStore.SetPlatforms(platforms)
 	end)
 end
@@ -90,10 +89,36 @@ function RemoteBridge.RequestUnequip(slot)
 	return RemoteBridge.RequestEquip(nil, slot)
 end
 
-function RemoteBridge.RequestUpgrade()
-	local response = safeInvoke(RemoteBridge.Upgrade)
-	RemoteBridge.RefreshState()
-	return response
+-- The server sends the new state by itself after each of these.
+function RemoteBridge.RequestUpgradePart(partId)
+	return safeInvoke(RemoteBridge.UpgradePart, partId)
+end
+
+function RemoteBridge.RequestRefit()
+	return safeInvoke(RemoteBridge.Refit)
+end
+
+-- what: a task number, or "Order".
+function RemoteBridge.RequestClaimQuest(what)
+	return safeInvoke(RemoteBridge.ClaimQuest, what)
+end
+
+function RemoteBridge.RequestSkipOrder()
+	return safeInvoke(RemoteBridge.SkipOrder)
+end
+
+function RemoteBridge.RequestClaimNightShift()
+	return safeInvoke(RemoteBridge.ClaimNightShift)
+end
+
+-- what: a stone's Uid, or "Duplicates".
+function RemoteBridge.RequestCrush(what)
+	return safeInvoke(RemoteBridge.Crush, what)
+end
+
+-- index: a trait of the stone, or nil to add one.
+function RemoteBridge.RequestImproveTrait(uid, index)
+	return safeInvoke(RemoteBridge.ImproveTrait, uid, index)
 end
 
 function RemoteBridge.RequestUpgradeLuck()

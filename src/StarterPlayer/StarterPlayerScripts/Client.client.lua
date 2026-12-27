@@ -7,6 +7,7 @@
 
 local Players = game:GetService("Players")
 local GuiService = game:GetService("GuiService")
+local TextChatService = game:GetService("TextChatService")
 
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
@@ -17,6 +18,7 @@ local UIKit = require(UI:WaitForChild("UIKit"))
 local Assets = require(UI:WaitForChild("Assets"))
 local Components = require(UI:WaitForChild("Components"))
 local StateStore = require(UI:WaitForChild("StateStore"))
+local RollSettings = require(UI:WaitForChild("RollSettings"))
 local RemoteBridge = require(UI:WaitForChild("RemoteBridge"))
 local Notifications = require(UI:WaitForChild("Notifications"))
 local Modals = require(UI:WaitForChild("Modals"))
@@ -27,14 +29,18 @@ local Format = require(UI:WaitForChild("Format"))
 local Hotbar = require(UI:WaitForChild("Hotbar"))
 local RollReveal = require(UI:WaitForChild("RollReveal"))
 local UpgradeBoard = require(UI:WaitForChild("UpgradeBoard"))
+local ForemanBoard = require(UI:WaitForChild("ForemanBoard"))
 
 local Screens = UI:WaitForChild("Screens")
+local MachineScreen = require(Screens:WaitForChild("MachineScreen"))
 local SCREEN_MODULES = {
 	Factory = require(Screens:WaitForChild("FactoryScreen")),
 	Index = require(Screens:WaitForChild("StoneIndexScreen")),
 	Upgrades = require(Screens:WaitForChild("UpgradesScreen")),
-	Extractor = require(Screens:WaitForChild("ExtractorScreen")),
+	Extractor = MachineScreen.For("Extractor"),
+	Refinery = MachineScreen.For("Refinery"),
 	Settings = require(Screens:WaitForChild("SettingsScreen")),
+	Quests = require(Screens:WaitForChild("QuestsScreen")),
 }
 
 local stale = playerGui:FindFirstChild("StoneboundUI")
@@ -150,6 +156,7 @@ Modals.Init(modalLayer)
 InventoryModal.Init(modalLayer)
 RemoteBridge.Init()
 UpgradeBoard.Init()
+ForemanBoard.Init()
 
 RemoteBridge.OnError:Connect(function(message)
 	Notifications.Push("Error", message)
@@ -239,8 +246,7 @@ local topBar = TopBar.New(topHolder, {
 	end,
 	OnInventory = toggleInventory,
 	OnQuests = function()
-		closePanels()
-		Notifications.Push("Info", "Quests are not implemented yet.")
+		toggleScreen("Quests")
 	end,
 	OnSettings = function()
 		toggleScreen("Settings")
@@ -307,6 +313,18 @@ RemoteBridge.InspectMachine.OnClientEvent:Connect(function(machine, pad)
 	showScreen(machine)
 end)
 
+-- Answers to admin commands. The long list goes into the chat.
+RemoteBridge.AdminMessage.OnClientEvent:Connect(function(response)
+	local channels = TextChatService:FindFirstChild("TextChannels")
+	local general = channels and channels:FindFirstChild("RBXGeneral")
+	if response.List and general then
+		general:DisplaySystemMessage(response.Message)
+		Notifications.Push("Info", "The list of commands is in the chat.")
+	else
+		Notifications.Push(response.Ok and "Success" or "Error", response.Message)
+	end
+end)
+
 -- The server sends the results once the stones have landed on the platforms.
 RemoteBridge.RollResult.OnClientEvent:Connect(function(results)
 	closePanels()
@@ -320,23 +338,43 @@ local function refreshAll()
 	InventoryModal.Refresh()
 	hotbar:Refresh()
 	UpgradeBoard.Refresh()
+	ForemanBoard.Refresh()
+	topBar:SetQuestsReady(SCREEN_MODULES.Quests.CountReady())
 	local active = screenInstances[currentScreenId]
 	if active then active:Refresh() end
 end
 
 StateStore.Changed:Connect(function(kind)
-	if kind == "Snapshot" or kind == "UpgradeCost" or kind == "Platforms" then
+	if kind == "Snapshot" or kind == "Platforms" then
 		refreshAll()
 	end
 end)
 
-local initial = RemoteBridge.RefreshState()
-if not initial or not initial.Snapshot then
-	Notifications.Push("Error", "Could not load your factory data. Retrying...")
-	task.delay(2, function() RemoteBridge.RefreshState() end)
+-- The server first loads the saved factory, which can take a moment. The
+-- loading screen stays until it has arrived.
+while not StateStore.Ready do
+	RemoteBridge.RefreshState()
+	if not StateStore.Ready then
+		task.wait(0.5)
+	end
+end
+RollSettings.Load(StateStore.Snapshot.Settings)
+if Players.LocalPlayer:GetAttribute("ProgressSaved") == false then
+	Notifications.Push("Error", "Progress is not saved in this test session.")
 end
 
 refreshAll()
 
 UIKit.Tween(loadingScreen, Theme.Tween.Slow, { BackgroundTransparency = 1 })
 task.delay(0.5, function() loadingScreen.Visible = false end)
+
+-- What the factory earned while the player was away.
+local shift = StateStore.Snapshot.NightShift
+if shift and shift.Credits > 0 then
+	task.delay(1, Modals.OpenNightShift, shift, function()
+		local response = RemoteBridge.RequestClaimNightShift()
+		if response then
+			Notifications.Push(response.Ok and "Success" or "Error", response.Message)
+		end
+	end)
+end

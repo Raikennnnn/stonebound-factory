@@ -44,9 +44,9 @@ function Window.CloseButton(parent, onClose)
 	local close = UIKit.New("ImageButton", {
 		Name = "Close",
 		Size = UDim2.fromOffset(44, 44),
-		Position = UDim2.new(1, -72, 0, 26),
+		Position = UDim2.new(1, -64, 0, 16),
 		BackgroundTransparency = 1,
-		Image = Assets.Inv("Close") or "",
+		Image = Assets.IndexImage("CloseButton") or Assets.Inv("Close") or "",
 		ScaleType = Enum.ScaleType.Fit,
 		Parent = parent,
 	})
@@ -84,21 +84,25 @@ function Window.New(props)
 	})
 	local scale = UIKit.New("UIScale", { Parent = window })
 
-	UIKit.Label({
-		Size = UDim2.new(1, -120, 0, 44),
-		Position = UDim2.fromOffset(36, 26),
-		Text = props.Title,
-		Font = Theme.Fonts.Heading,
-		TextSize = 24,
-		Color = Theme.Colors.AccentAlt,
+	UIKit.Plaque({ Text = props.Title, Height = 60, Position = UDim2.fromOffset(20, 8), Parent = window })
+	-- A thin gilded rule under the header.
+	local rule = UIKit.New("Frame", {
+		Size = UDim2.new(1, -56, 0, 2),
+		Position = UDim2.fromOffset(28, Window.HeaderHeight + 1),
+		BackgroundColor3 = Color3.fromRGB(214, 156, 58),
+		BorderSizePixel = 0,
 		Parent = window,
+	})
+	UIKit.New("UIGradient", {
+		Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.1), NumberSequenceKeypoint.new(0.7, 0.5), NumberSequenceKeypoint.new(1, 1) }),
+		Parent = rule,
 	})
 	Window.CloseButton(window, props.OnClose)
 
 	local body = UIKit.New("ScrollingFrame", {
 		Name = "Body",
-		Size = UDim2.new(1, -56, 1, -(Window.HeaderHeight + 30)),
-		Position = UDim2.fromOffset(28, Window.HeaderHeight),
+		Size = UDim2.new(1, -56, 1, -(Window.HeaderHeight + 36)),
+		Position = UDim2.fromOffset(28, Window.HeaderHeight + 8),
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		ScrollBarThickness = 5,

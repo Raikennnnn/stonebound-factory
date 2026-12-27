@@ -4,6 +4,9 @@ local TweenService = game:GetService("TweenService")
 local KeyframeSequenceProvider = game:GetService("KeyframeSequenceProvider")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local SellBooth = require(script.Parent.SellBooth)
+local RollStation = require(script.Parent.RollStation)
+local Finish = require(script.Parent.Finish)
 local WorldBuilder = {}
 
 local EXTRACTOR_SCALE = 3
@@ -352,42 +355,6 @@ local function createRollLever(plot, offsetX)
 	return model
 end
 
-local function createSellBooth(plot, offsetX)
-	local model = Instance.new("Model")
-	model.Name = "SellBooth"
-	model.Parent = plot
-	local basePos = Vector3.new(offsetX + 31, 0, -19)
-	part(model, "Floor", Vector3.new(14, 0.7, 12), basePos + Vector3.new(0, 0.35, 0), Color3.fromRGB(75, 48, 31), Enum.Material.WoodPlanks)
-	part(model, "Back", Vector3.new(14, 8, 1), basePos + Vector3.new(0, 4, 5.5), Color3.fromRGB(91, 55, 32), Enum.Material.WoodPlanks)
-	part(model, "PostL", Vector3.new(1, 8, 1), basePos + Vector3.new(-6, 4, -5), Color3.fromRGB(122, 76, 40), Enum.Material.Wood)
-	part(model, "PostR", Vector3.new(1, 8, 1), basePos + Vector3.new(6, 4, -5), Color3.fromRGB(122, 76, 40), Enum.Material.Wood)
-	local counter = part(model, "Counter", Vector3.new(12, 2.5, 3), basePos + Vector3.new(0, 1.5, -3.8), Color3.fromRGB(175, 104, 46), Enum.Material.WoodPlanks)
-	local roof = part(model, "Roof", Vector3.new(16, 1, 14), basePos + Vector3.new(0, 8.5, 0), Color3.fromRGB(35, 110, 135), Enum.Material.Metal)
-	local sign = part(model, "Sign", Vector3.new(10, 3, 0.6), basePos + Vector3.new(0, 6, -5.7), Color3.fromRGB(25, 35, 55), Enum.Material.Wood)
-	billboard(sign, "SELL REFINED STONES", Color3.fromRGB(255, 215, 80), Vector3.new(0, 0, 0), 260)
-	glow(roof, Color3.fromRGB(255, 210, 70), 1.2, 14)
-	model.PrimaryPart = counter
-	return model
-end
-
-local function addMachineLoop(anchor, name, soundId, volume, playbackSpeed, maxDistance)
-	if not anchor then return nil end
-	local old = anchor:FindFirstChild(name)
-	if old then old:Destroy() end
-	local sound = Instance.new("Sound")
-	sound.Name = name
-	sound.SoundId = soundId
-	sound.Volume = volume
-	sound.Looped = true
-	sound.PlaybackSpeed = playbackSpeed
-	sound.RollOffMode = Enum.RollOffMode.InverseTapered
-	sound.RollOffMinDistance = 7
-	sound.RollOffMaxDistance = maxDistance
-	sound.Parent = anchor
-	sound:Play()
-	return sound
-end
-
 local function addLotAtmosphere(plot)
 	local lampCount = 0
 	for _, object in ipairs(plot:GetDescendants()) do
@@ -397,15 +364,13 @@ local function addLotAtmosphere(plot)
 				or lowerName:match("^gate_lamp_orb%d*$") ~= nil
 			if isPostLamp then
 				lampCount += 1
-				object.Material = Enum.Material.Neon
-				object.Color = Color3.fromRGB(255, 190, 58)
 				local light = object:FindFirstChild("LotGlow")
 				if not light then
 					light = Instance.new("PointLight")
 					light.Name = "LotGlow"
 					light.Parent = object
 				end
-				light.Color = Color3.fromRGB(255, 184, 68)
+				light.Color = Color3.fromRGB(255, 178, 96)
 				light.Brightness = 0.75
 				light.Range = 11
 				light.Shadows = false
@@ -419,13 +384,6 @@ local function addLotAtmosphere(plot)
 			end
 		end
 	end
-
-	local extractor = plot:FindFirstChild("Extractor")
-	local refinery = plot:FindFirstChild("Refinery")
-	local extractorAnchor = extractor and (extractor:FindFirstChild("Body") or extractor.PrimaryPart or extractor:FindFirstChildWhichIsA("BasePart", true))
-	local refineryAnchor = refinery and (refinery:FindFirstChild("Body") or refinery.PrimaryPart or refinery:FindFirstChildWhichIsA("BasePart", true))
-	addMachineLoop(extractorAnchor, "ExtractorMachinery", "rbxassetid://9112840256", 0.12, 0.92, 55)
-	addMachineLoop(refineryAnchor, "RefineryMachinery", "rbxassetid://9112839293", 0.10, 1.02, 60)
 
 	local chimney = plot:FindFirstChild("chimney_cap", true)
 	if chimney and chimney:IsA("BasePart") then
@@ -460,7 +418,50 @@ local function addLotAtmosphere(plot)
 	end
 
 	plot:SetAttribute("AtmosphereLampCount", lampCount)
-	plot:SetAttribute("MachineAmbienceEnabled", extractorAnchor ~= nil and refineryAnchor ~= nil)
+end
+
+-- The wall lamps were bigger than a player. Shrinks each around its foot.
+local function slimLamps(plot)
+	local plinths = {}
+	for _, piece in ipairs(plot:GetChildren()) do
+		if piece:IsA("BasePart") and string.find(piece.Name, "^lamp_plinth") then
+			table.insert(plinths, piece.Position - Vector3.new(0, piece.Size.Y / 2, 0))
+		end
+	end
+	for _, piece in ipairs(plot:GetChildren()) do
+		if piece:IsA("BasePart") and (string.find(piece.Name, "^lamp_plinth") or string.find(piece.Name, "^lamp_collar") or string.find(piece.Name, "^lamp_orb")) then
+			for _, base in ipairs(plinths) do
+				local offset = piece.Position - base
+				if (offset * Vector3.new(1, 0, 1)).Magnitude < 1.5 then
+					-- These pieces never move, so they can leave the lot's rig.
+					for _, joint in ipairs(piece:GetChildren()) do
+						if joint:IsA("JointInstance") then
+							joint:Destroy()
+						end
+					end
+					piece.Anchored = true
+					piece.Size *= 0.55
+					piece.CFrame = CFrame.new(base + offset * 0.55) * piece.CFrame.Rotation
+					break
+				end
+			end
+		end
+	end
+	-- Round domes become small square lanterns, on the gate as well.
+	for _, piece in ipairs(plot:GetChildren()) do
+		if piece:IsA("BasePart") and (string.find(piece.Name, "^lamp_collar") or string.find(piece.Name, "^gate_lamp_collar")) then
+			piece:Destroy()
+		end
+	end
+	for _, piece in ipairs(plot:GetChildren()) do
+		if piece:IsA("BasePart") and (string.find(piece.Name, "^lamp_orb") or string.find(piece.Name, "^gate_lamp_orb")) then
+			local gate = string.find(piece.Name, "^gate") ~= nil
+			local drop = gate and 1.1 or 0.55
+			piece.Size *= gate and 0.9 or 1.1
+			piece.CFrame -= Vector3.new(0, drop, 0)
+			Finish.SquareLamp(piece)
+		end
+	end
 end
 
 -- The brass ring around the drill hole was imported standing upright, half
@@ -549,6 +550,7 @@ function WorldBuilder.CreateLot(lotIndex, owner)
 	-- proportioned to a standard player character.
 	plot:ScaleTo(4.5)
 	plot:PivotTo(targetPivot)
+	Finish.Apply(plot)
 
 	-- Ground the designed terrain slab at y=0. The auger intentionally
 	-- extends below it, so using the model's absolute lowest mesh would
@@ -598,113 +600,8 @@ function WorldBuilder.CreateLot(lotIndex, owner)
 		return plot:FindFirstChild(name, true)
 	end
 
-	-- Roll lever: preserve the GLB rig while exposing the exact
-	-- gameplay names used by MaterialService and LeverPlatformSystem.
-	local leverBase = find("lever_base") or find("lever_trunnion") or find("lever_shaft")
-	local leverArm = find("lever_shaft") or find("lever_knob")
-	if leverBase and leverArm then
-		local leverWrapper = Instance.new("Model")
-		leverWrapper.Name = "RollLeverModel"
-		leverWrapper:SetAttribute("UsesEmbeddedAnimation", false)
-		leverWrapper:SetAttribute("UsesMotorAnimation", true)
-		leverWrapper.Parent = plot
-
-		local leverParts = {}
-		for _, partName in ipairs({"lever_base", "lever_base_cap", "lever_knob", "lever_shaft", "lever_trunnion", "lever_handle"}) do
-			local piece = plot:FindFirstChild(partName, true)
-			if piece and piece:IsA("BasePart") then table.insert(leverParts, piece) end
-		end
-		for _, piece in ipairs(leverParts) do piece.Parent = leverWrapper end
-
-		leverBase.Name = "Thingy"
-		leverBase.CanCollide = true
-		leverBase.CanQuery = true
-		leverBase.CanTouch = true
-		leverArm.Name = "Lever"
-		leverArm.CanQuery = true
-
-		local prompt = leverBase:FindFirstChildOfClass("ProximityPrompt") or Instance.new("ProximityPrompt")
-		prompt.Name = "PullPrompt"
-		prompt.ActionText = "Pull Lever"
-		prompt.ObjectText = "Roll Platform"
-		prompt.HoldDuration = 0.35
-		prompt.MaxActivationDistance = 14
-		prompt.RequiresLineOfSight = false
-		prompt.Parent = leverBase
-
-		-- Wire lever swing animation: move anim_lever_swing into the
-		-- wrapper and re-chain the shaft/knob Motor6Ds through it.
-		local leverPivot = plot:FindFirstChild("anim_lever_swing", true)
-		if leverPivot and leverPivot:IsA("BasePart") then
-			leverPivot.Parent = leverWrapper
-			-- Re-point Lever (shaft) and knob motors through the pivot.
-			for _, part in ipairs({ leverArm, find("lever_knob") }) do
-				if not part then continue end
-				local motor
-				for _, c in ipairs(part:GetChildren()) do
-					if c:IsA("Motor6D") then motor = c break end
-				end
-				if motor then
-					motor.Part0 = leverPivot
-					motor.C0 = leverPivot.CFrame:Inverse() * part.CFrame
-					motor.C1 = CFrame.new()
-				end
-			end
-		end
-	end
-
-	-- Active roll platform.
-	local platform = find("active_platform_disc") or find("roll_platform_active")
-	if platform then
-		-- Create a wrapper Model named RollPlatform1 so createRollPlatforms
-		-- logic can find it. Put the disc and rim inside.
-		local wrapper = Instance.new("Model")
-		wrapper.Name = "RollPlatform1"
-		wrapper.Parent = plot
-		platform.Parent = wrapper
-		platform.Name = "PlatformAnchor"
-		local rim = find("active_platform_rim")
-		if rim then rim.Parent = wrapper end
-		platform:SetAttribute("PlatformNumber", 1)
-		wrapper:SetAttribute("PlatformId", 1)
-		wrapper:SetAttribute("PlatformNumber", 1)
-		wrapper:SetAttribute("Unlocked", true)
-		platform.CanCollide = true
-		platform.CanTouch = true
-		platform.CanQuery = true
-	end
-
-	-- Future locked platforms.
-	local futurePads = {
-		{ "platform_east_pad", 2 },
-		{ "platform_west_pad", 3 },
-		{ "platform_south_pad", 4 },
-		{ "platform_southeast_pad", 5 },
-		{ "platform_southwest_pad", 6 },
-	}
-	local platforms = Instance.new("Folder")
-	platforms.Name = "RollPlatforms"
-	platforms.Parent = plot
-	-- Move the active platform wrapper into the folder.
-	local rp1 = plot:FindFirstChild("RollPlatform1")
-	if rp1 then rp1.Parent = platforms end
-	for _, info in ipairs(futurePads) do
-		local pad = find(info[1])
-		if pad then
-			local w = Instance.new("Model")
-			w.Name = "RollPlatform" .. info[2]
-			w:SetAttribute("PlatformId", info[2])
-			w:SetAttribute("PlatformNumber", info[2])
-			w:SetAttribute("Unlocked", false)
-			pad.Parent = w
-			pad.Name = "PlatformAnchor"
-			pad:SetAttribute("PlatformNumber", info[2])
-			pad.CanCollide = true
-			pad.CanQuery = true
-			pad.CanTouch = true
-			w.Parent = platforms
-		end
-	end
+	-- The pedestals, the console with the lever, and their pipes.
+	RollStation.Build(plot)
 
 	-- Extractor gameplay wrapper. The imported lot is intentionally flat,
 	-- so this wrapper collects the belt marker, a stable machine pivot,
@@ -807,6 +704,9 @@ function WorldBuilder.CreateLot(lotIndex, owner)
 		spawn.Position = Vector3.new(offsetX, groundY + 1, lotCenterZ)
 	end
 	spawn.Parent = plot
+
+	slimLamps(plot)
+	SellBooth.Build(plot)
 
 	-- Make every visible piece of the imported lot solid. Mesh collision
 	-- fidelity is authored on the template as PreciseConvexDecomposition;

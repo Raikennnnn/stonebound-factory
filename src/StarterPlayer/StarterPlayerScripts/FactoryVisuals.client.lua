@@ -3,8 +3,9 @@
 -- Refinery and sold at the booth.
 --
 -- The server (MaterialService) only publishes what exists, as attributes:
---   lot "PileStones", "RefinedStones"   "<number of first stone>:<B or G each>"
---   player "CarriedRaw", "CarriedRefined"   "<B or G each>"
+--   lot "PileStones", "RefinedStones"   "<number of first stone>:<stones>"
+--   player "CarriedRaw", "CarriedRefined"   "<stones>"
+--   (a stone is a code of seven characters, see Shared/StoneRecipe)
 --   player "LastSale"   Credits from the latest sale
 -- This script compares them with what it is showing and animates the change.
 
@@ -13,6 +14,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local Config = require(ReplicatedStorage.Shared.Config)
+local Sounds = require(ReplicatedStorage.Shared.Sounds)
+local StoneRecipe = require(ReplicatedStorage.Shared.StoneRecipe)
+local Format = require(script.Parent:WaitForChild("UI"):WaitForChild("Format"))
 
 local GOLD = Config.MaterialStones.Gold.Color
 local WOOD = Color3.fromRGB(134, 88, 48)
@@ -20,10 +24,6 @@ local DARK_WOOD = Color3.fromRGB(98, 62, 34)
 local BRASS = Color3.fromRGB(196, 144, 60)
 local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
 local SPARKLE = "rbxasset://textures/particles/sparkles_main.dds"
-local SOUNDS = {
-	Rock = "rbxassetid://9125869797", -- Pro Sound Effects
-	Sale = "rbxassetid://9113728049", -- Pro Sound Effects
-}
 
 local CRATE_OFFSET = CFrame.new(0, -0.3, -1.6) -- from the HumanoidRootPart
 local CRATE_ON_GROUND = CFrame.new(0, -2.5, -2.5)
@@ -31,6 +31,7 @@ local LIFT_SECONDS = 0.55
 local CRATE_STONE = 0.72 -- size of a stone inside the crate
 local CRATE_MAX_SHOWN = 30
 local BIN_STONE = 1.75 -- size of a stone on the belts and in the bins
+local BIN_SHOWN = 36 -- a fuller bin looks the same, so the pile never towers
 local BIN_SHELF = 1.5 -- the pile rests this high above the bin floor, so it shows
 local HOP_SECONDS = 0.45
 local HOP_GAP = 0.07
@@ -42,23 +43,6 @@ folder.Parent = workspace
 ---------------------------------------------------------------------------
 -- Small helpers
 ---------------------------------------------------------------------------
-
-local function playSound(key, position, volume, speed)
-	local holder = Instance.new("Attachment")
-	holder.WorldPosition = position
-	holder.Parent = workspace.Terrain
-	local sound = Instance.new("Sound")
-	sound.SoundId = SOUNDS[key]
-	sound.Volume = volume
-	sound.PlaybackSpeed = speed or 1
-	sound.RollOffMaxDistance = 70
-	sound.RollOffMinDistance = 8
-	sound.Parent = holder
-	sound:Play()
-	task.delay(4, function()
-		holder:Destroy()
-	end)
-end
 
 local function puff(position, texture, color, count, size, speed)
 	local holder = Instance.new("Attachment")
@@ -96,10 +80,15 @@ local function newPart(size, color, material)
 	return part
 end
 
--- "12:BBG" -> 12, { "B", "B", "G" }
+-- "12:<stone><stone>" -> 12, { stone, stone }
 local function readPile(value)
-	local first, letters = string.match(value or "", "^(%d+):(%a*)$")
-	return tonumber(first) or 1, string.split(letters or "", "")
+	local first, stones = string.match(value or "", "^(%d+):(.*)$")
+	return tonumber(first) or 1, StoneRecipe.Split(stones or "")
+end
+
+-- How many stones a text holds.
+local function countOf(text)
+	return #(text or "") // StoneRecipe.Size
 end
 
 ---------------------------------------------------------------------------
@@ -193,42 +182,66 @@ end
 -- The two stone meshes, taken from the decorations in the lot's bins.
 local templates = {}
 
-local function stonePart(letter, refined, size)
+-- Two chips in the second ore's color. They hang on the stone by welds.
+local function addChips(part, color)
+	for index, spot in ipairs({ Vector3.new(0.34, 0.3, -0.2), Vector3.new(-0.3, 0.12, 0.34) }) do
+		local chip = newPart(part.Size * 0.32, color, Enum.Material.SmoothPlastic)
+		chip.Name = "Chip"
+		chip.Reflectance = 0.15
+		chip.Massless = true
+		chip.CFrame = part.CFrame * CFrame.new(part.Size * spot) * CFrame.Angles(index * 1.1, index * 2.3, 0.6)
+		local weld = Instance.new("WeldConstraint")
+		weld.Part0, weld.Part1 = part, chip
+		weld.Parent = chip
+		chip.Parent = part
+	end
+end
+
+local function stonePart(stone, refined, size)
 	local template = templates[refined and "Refined" or "Raw"]
 	local part
-	if letter == "G" then
-		-- The ore meshes have their own dark paint, so gold gets a plain shape.
-		local width = size or BIN_STONE
-		part = newPart(Vector3.new(width, refined and width * 0.42 or width * 0.85, width * (refined and 0.62 or 0.85)), GOLD, Enum.Material.SmoothPlastic)
-		if not refined then
-			part.Shape = Enum.PartType.Ball
-		end
-		part.Reflectance = 0.12
-		local glow = Instance.new("PointLight")
-		glow.Color = GOLD
-		glow.Range = 6
-		glow.Brightness = 1.4
-		glow.Parent = part
-	elseif template then
+	if template then
 		part = template:Clone()
 		part.CanCollide, part.CanQuery, part.CanTouch = false, false, false
 		part.Size *= (size or BIN_STONE) / math.max(part.Size.X, part.Size.Y, part.Size.Z)
 	else
 		part = newPart(Vector3.one * (size or BIN_STONE), Config.MaterialStones.Basic.Color, Enum.Material.Slate)
 	end
-	if letter == "G" then
+	local recipe = StoneRecipe.Read(stone)
+	local precious = recipe.Material.Id ~= "Basic"
+	local color = recipe.Color or precious and recipe.Material.Color
+	if color then
+		-- Same rock, without the mesh's own dark paint.
+		if part:IsA("MeshPart") then
+			part.TextureID = ""
+		end
+		part.Color = color
+		part.Material = recipe.Surface or recipe.Material.Material
+		part.Reflectance = recipe.Material.Id == "Star" and 0 or 0.06
+	else
+		part.Color = refined and Color3.fromRGB(214, 226, 240) or Color3.fromRGB(240, 236, 230)
+	end
+	-- Precious stones and stones from rare ores shine.
+	if precious or recipe.Tier >= 3 then
+		local shine = precious and recipe.Material.Color or recipe.Accent
+		local glow = Instance.new("PointLight")
+		glow.Color = shine
+		glow.Range = 6
+		glow.Brightness = precious and 1.4 or math.min(1.4, 0.3 + recipe.Tier * 0.1)
+		glow.Parent = part
 		local sparkle = Instance.new("ParticleEmitter")
 		sparkle.Texture = SPARKLE
-		sparkle.Color = ColorSequence.new(GOLD)
+		sparkle.Color = ColorSequence.new(recipe.Accent or shine)
 		sparkle.LightEmission = 1
-		sparkle.Rate = 5
+		sparkle.Rate = precious and 5 or 1 + recipe.Tier * 0.4
 		sparkle.Lifetime = NumberRange.new(0.4, 0.8)
 		sparkle.Speed = NumberRange.new(0.5, 1.5)
 		sparkle.SpreadAngle = Vector2.new(180, 180)
 		sparkle.Size = NumberSequence.new(0.35, 0)
 		sparkle.Parent = part
-	else
-		part.Color = refined and Color3.fromRGB(214, 226, 240) or Color3.fromRGB(240, 236, 230)
+	end
+	if recipe.Accent and (Players.LocalPlayer:GetAttribute("Quality") or 3) > 1 then
+		addChips(part, recipe.Accent)
 	end
 	part.Name = refined and "RefinedStone" or "RawStone"
 	part.Anchored = true
@@ -445,16 +458,24 @@ local function fillCrate(carrier, contents, arriving)
 	local shown = math.min(#contents, CRATE_MAX_SHOWN)
 	for index = 1, shown do
 		local item = contents[index]
-		local part = stonePart(item.Letter, item.Refined, CRATE_STONE)
+		local part = stonePart(item.Stone, item.Refined, CRATE_STONE)
 		weldTo(part, base, crateSlot(index))
 		part.Parent = carrier.Crate
 		carrier.Slots[index] = part
 		local wait = index - (#contents - arriving)
 		if wait > 0 then
-			part.Transparency = 1
+			local function hide(transparency)
+				part.Transparency = transparency
+				for _, chip in ipairs(part:GetChildren()) do
+					if chip:IsA("BasePart") then
+						chip.Transparency = transparency
+					end
+				end
+			end
+			hide(1)
 			task.delay(HOP_SECONDS + (wait - 1) * HOP_GAP, function()
 				if carrier.Version == version and carrier.Crate then
-					part.Transparency = 0
+					hide(0)
 					carrier.DipSpeed -= 1.6
 				end
 			end)
@@ -480,6 +501,7 @@ end
 ---------------------------------------------------------------------------
 
 local function binSlot(center, index, refined)
+	index = math.min(index, BIN_SHOWN)
 	local columns, rows = 3, refined and 3 or 2
 	local perLayer = columns * rows
 	local layer = math.floor((index - 1) / perLayer)
@@ -598,7 +620,7 @@ local function setupLot(lot)
 	local function watchPile(attribute, route, center, refined)
 		local pile = { Items = {}, Next = nil }
 		local function update()
-			local first, letters = readPile(lot:GetAttribute(attribute))
+			local first, stones = readPile(lot:GetAttribute(attribute))
 			local fresh = pile.Next == nil
 			pile.Next = pile.Next or first
 
@@ -608,11 +630,17 @@ local function setupLot(lot)
 				table.insert(taken, table.remove(pile.Items, 1))
 			end
 			local player = owner()
-			local carried = player and #(player:GetAttribute(refined and "CarriedRefined" or "CarriedRaw") or "") or 0
-			local before = refined and player and #(player:GetAttribute("CarriedRaw") or "") or 0
+			local carried = player and countOf(player:GetAttribute(refined and "CarriedRefined" or "CarriedRaw")) or 0
+			local before = refined and player and countOf(player:GetAttribute("CarriedRaw")) or 0
 			for index, item in ipairs(taken) do
 				local part = item.Part
 				item.Landed = false
+				-- The stone shrinks into the crate; its chips would keep their size.
+				for _, chip in ipairs(part:GetChildren()) do
+					if chip:IsA("BasePart") then
+						chip:Destroy()
+					end
+				end
 				if player then
 					local target = cratePosition(player, before + carried - #taken + index)
 					travel(part, {
@@ -627,15 +655,15 @@ local function setupLot(lot)
 				end
 			end
 			if #taken > 0 then
-				playSound("Rock", center, 0.5, 1.15)
+				Sounds.At(center, "CrateLift")
 			end
 
 			-- New stones travel to their place at the end of the pile.
-			for offset, letter in ipairs(letters) do
+			for offset, stone in ipairs(stones) do
 				local number = first + offset - 1
-				if letter ~= "" and number >= pile.Next then
+				if number >= pile.Next then
 					pile.Next = number + 1
-					local item = { Number = number, Part = stonePart(letter, refined) }
+					local item = { Number = number, Part = stonePart(stone, refined) }
 					table.insert(pile.Items, item)
 					item.Place = #pile.Items
 					local function land()
@@ -646,7 +674,7 @@ local function setupLot(lot)
 							item.Part.CFrame = binSlot(center, place, refined)
 							if not fresh then
 								puff(item.Part.Position, SMOKE, Color3.fromRGB(150, 145, 140), 4, 0.7, 4)
-								playSound("Rock", item.Part.Position, 0.25, refined and 1.5 or 1)
+								Sounds.At(item.Part.Position, "Rock", 0.5, refined and 1.5 or 1)
 							end
 						end
 					end
@@ -655,7 +683,7 @@ local function setupLot(lot)
 					else
 						if refined then
 							puff(route[1].Position, SMOKE, Color3.new(1, 1, 1), 8, 1, 5)
-							puff(route[1].Position, SPARKLE, letter == "G" and GOLD or Color3.fromRGB(255, 180, 90), 8, 0.4, 9)
+							puff(route[1].Position, SPARKLE, StoneRecipe.Read(stone).Accent or Color3.fromRGB(255, 180, 90), 8, 0.4, 9)
 						end
 						local points = table.clone(route)
 						table.insert(points, { Position = function()
@@ -715,7 +743,7 @@ local function saleText(position, amount)
 	text.Font = Enum.Font.GothamBold
 	text.TextSize = 30
 	text.TextColor3 = GOLD
-	text.Text = "+" .. amount .. " Credits"
+	text.Text = "+" .. Format.Credits(amount) .. " Credits"
 	text.Parent = gui
 	local stroke = Instance.new("UIStroke")
 	stroke.Color = Color3.fromRGB(10, 14, 26)
@@ -754,8 +782,8 @@ local function watchPlayer(player)
 	local function contents()
 		local list = {}
 		for _, kind in ipairs({ "Raw", "Refined" }) do
-			for letter in string.gmatch(carrier[kind], ".") do
-				table.insert(list, { Letter = letter, Refined = kind == "Refined" })
+			for _, stone in ipairs(StoneRecipe.Split(carrier[kind])) do
+				table.insert(list, { Stone = stone, Refined = kind == "Refined" })
 			end
 		end
 		return list
@@ -763,15 +791,15 @@ local function watchPlayer(player)
 
 	-- Stones leaving the crate, from the front, toward a point in the lot.
 	local function pour(from, count, target, done)
-		local letters = contents()
+		local stones = contents()
 		carrier.PourUntil = os.clock() + math.min(count, 20) * HOP_GAP + 0.45
 		for index = 1, math.min(count, 20) do
-			local item = letters[from + index]
+			local item = stones[from + index]
 			local start = cratePosition(player, from + index)()
 			if not item or not start then
 				break
 			end
-			local part = stonePart(item.Letter, item.Refined, CRATE_STONE)
+			local part = stonePart(item.Stone, item.Refined, CRATE_STONE)
 			part.CFrame = CFrame.new(start)
 			travel(part, {
 				{ Position = start },
@@ -798,28 +826,29 @@ local function watchPlayer(player)
 			return
 		end
 		local visuals = lotOf(player)
-		local poured = #carrier.Raw - #raw
+		local poured = countOf(carrier.Raw) - countOf(raw)
 		if visuals and poured > 0 then
 			pour(0, poured, visuals.Funnel, function(index)
 				if index % 2 == 1 then
 					puff(visuals.Funnel, SMOKE, Color3.fromRGB(150, 140, 130), 5, 1, 5)
-					playSound("Rock", visuals.Funnel, 0.35, 0.9)
+					Sounds.At(visuals.Funnel, "Rock", 0.7, 0.9)
 				end
 			end)
 		end
-		local sold = #carrier.Refined - #refined
+		local sold = countOf(carrier.Refined) - countOf(refined)
 		if visuals and sold > 0 then
 			local amount = player:GetAttribute("LastSale") or 0
-			pour(#carrier.Raw, sold, visuals.Booth, function(index)
+			pour(countOf(carrier.Raw), sold, visuals.Booth, function(index)
 				if index == 1 then
-					playSound("Sale", visuals.Booth, 0.6)
+					Sounds.At(visuals.Booth, "Sale")
+					Sounds.At(visuals.Booth, "Coins")
 					puff(visuals.Booth, SPARKLE, GOLD, 24, 0.6, 12)
 					coins(visuals.Booth, sold + 3)
 					saleText(visuals.Booth, amount)
 				end
 			end)
 		end
-		local arriving = math.max(0, #raw - #carrier.Raw) + math.max(0, #refined - #carrier.Refined)
+		local arriving = math.max(0, countOf(raw) - countOf(carrier.Raw)) + math.max(0, countOf(refined) - countOf(carrier.Refined))
 		carrier.Raw, carrier.Refined = raw, refined
 		fillCrate(carrier, contents(), arriving)
 	end

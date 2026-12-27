@@ -83,7 +83,7 @@ local function showCards(results, token)
 		end
 		line(20, 19, result.DisplayName or result.Name, Theme.Colors.Text)
 		line(41, 24, Format.Odds(result.Odds) or "STARTER STONE", accentColor(result))
-		line(68, 16, string.format("%s  •  %s Cr", result.Rarity, Format.Price(result.Price)), Theme.Colors.SubText, Theme.Fonts.SubHeading)
+		line(68, 16, string.format("%s  •  %s Cr", Format.Power(result), Format.Price(result.Price)), Theme.Colors.Warning, Theme.Fonts.SubHeading)
 		local special = Format.SpecialTrait(result.Traits)
 		line(88, 16, special and special.Name .. ": " .. special.Text or Format.Traits(result.Traits), special and special.Color or #(result.Traits or {}) > 0 and Theme.Colors.Success or Theme.Colors.MutedText, Theme.Fonts.SubHeading)
 
@@ -227,7 +227,7 @@ local function playReveal(result, tier, token)
 	text(-220, 36, title, Theme.Colors.AccentAlt)
 	local odds = text(150, 48, result.Odds and "1 in 1" or "STARTER STONE", color)
 	text(204, 28, result.DisplayName or result.Name, Theme.Colors.Text)
-	text(238, 18, rarityLine(result), Theme.RarityColor(result.Rarity))
+	text(238, 18, rarityLine(result) .. "  •  " .. Format.Power(result), Theme.RarityColor(result.Rarity))
 	text(264, 18, string.format("Buy it at the platform for %s Credits", Format.Price(result.Price)), Theme.Colors.SubText)
 
 	local special = Format.SpecialTrait(result.Traits)

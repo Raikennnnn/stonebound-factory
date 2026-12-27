@@ -30,6 +30,7 @@ function Notifications.Push(kind, text, duration)
 		AutomaticSize = Enum.AutomaticSize.Y,
 		Color = Theme.Colors.PanelRaised,
 		Transparency = Theme.PanelTransparencyStrong,
+		Ornate = true,
 		StrokeColor = style.Color,
 		StrokeThickness = 2,
 		Corner = Theme.CornerSmall,

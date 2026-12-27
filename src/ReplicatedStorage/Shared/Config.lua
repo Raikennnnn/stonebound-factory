@@ -1,3 +1,5 @@
+local StoneThemes = require(script.Parent.StoneThemes)
+
 local Config = {}
 
 Config.MaxLots = 1
@@ -7,7 +9,11 @@ Config.StartingCredits = 300
 Config.StartingLuck = 1
 Config.StartingOre = 0
 Config.StartingShards = 0
-Config.MaxEquipmentSlots = 3
+-- Each machine has its own places for stones: 1 to 3 are the Extractor's, 4 to
+-- 6 the Refinery's.
+Config.SlotsPerMachine = 3
+Config.MaxEquipmentSlots = 6
+Config.SlotMachines = { "Extractor", "Refinery" }
 Config.MaxRollPlatforms = 6
 
 -- Baseline full-pool weights at exactly 1% starting Luck.
@@ -25,83 +31,86 @@ Config.Rarities = {
 	{ Name = "Aetherbound", Tier = 11, Weight = 0.005034895, Color = Color3.fromRGB(145, 225, 255) },
 }
 
+-- Power: how much more every stone is worth when this ore is in the machine that
+-- makes or refines it. Tuned with studio-tools/economy-ores.js.
+-- Saved stones refer to ores by their place in this list: only add at the end.
 Config.Stones = {
-	{ Id = "CobbleStone", Name = "Cobble Stone", Rarity = "Common", Chance = 16.749750748, BasePrice = 150 },
-	{ Id = "RiverPebble", Name = "River Pebble", Rarity = "Common", Chance = 14.656031904, BasePrice = 200 },
-	{ Id = "CoalChunk", Name = "Coal Chunk", Rarity = "Common", Chance = 12.562313061, BasePrice = 250 },
-	{ Id = "CopperNodule", Name = "Copper Nodule", Rarity = "Common", Chance = 10.468594217, BasePrice = 300 },
-	{ Id = "SlateShard", Name = "Slate Shard", Rarity = "Common", Chance = 8.374875374, BasePrice = 400 },
-	{ Id = "Ironstone", Name = "Ironstone", Rarity = "Common", Chance = 6.979062812, BasePrice = 500 },
+	{ Id = "CobbleStone", Name = "Cobble Stone", Rarity = "Common", Chance = 16.749750748, BasePrice = 150, Power = 1.25 },
+	{ Id = "RiverPebble", Name = "River Pebble", Rarity = "Common", Chance = 14.656031904, BasePrice = 200, Power = 1.3 },
+	{ Id = "CoalChunk", Name = "Coal Chunk", Rarity = "Common", Chance = 12.562313061, BasePrice = 250, Power = 1.35 },
+	{ Id = "CopperNodule", Name = "Copper Nodule", Rarity = "Common", Chance = 10.468594217, BasePrice = 300, Power = 1.4 },
+	{ Id = "SlateShard", Name = "Slate Shard", Rarity = "Common", Chance = 8.374875374, BasePrice = 400, Power = 1.45 },
+	{ Id = "Ironstone", Name = "Ironstone", Rarity = "Common", Chance = 6.979062812, BasePrice = 500, Power = 1.5 },
 
-	{ Id = "BlueQuartz", Name = "Blue Quartz", Rarity = "Rare", Chance = 4.833499501, BasePrice = 900 },
-	{ Id = "MossAgate", Name = "Moss Agate", Rarity = "Rare", Chance = 4.229312064, BasePrice = 1200 },
-	{ Id = "AmberGearstone", Name = "Amber Gearstone", Rarity = "Rare", Chance = 3.625124626, BasePrice = 1600 },
-	{ Id = "SilverGeode", Name = "Silver Geode", Rarity = "Rare", Chance = 3.020937188, BasePrice = 2100 },
-	{ Id = "SteamOpal", Name = "Steam Opal", Rarity = "Rare", Chance = 2.416749751, BasePrice = 2800 },
-	{ Id = "CobaltCrystal", Name = "Cobalt Crystal", Rarity = "Rare", Chance = 2.013958126, BasePrice = 3600 },
+	{ Id = "BlueQuartz", Name = "Blue Quartz", Rarity = "Rare", Chance = 4.833499501, BasePrice = 900, Power = 1.6 },
+	{ Id = "MossAgate", Name = "Moss Agate", Rarity = "Rare", Chance = 4.229312064, BasePrice = 1200, Power = 1.7 },
+	{ Id = "AmberGearstone", Name = "Amber Gearstone", Rarity = "Rare", Chance = 3.625124626, BasePrice = 1600, Power = 1.8 },
+	{ Id = "SilverGeode", Name = "Silver Geode", Rarity = "Rare", Chance = 3.020937188, BasePrice = 2100, Power = 1.9 },
+	{ Id = "SteamOpal", Name = "Steam Opal", Rarity = "Rare", Chance = 2.416749751, BasePrice = 2800, Power = 2 },
+	{ Id = "CobaltCrystal", Name = "Cobalt Crystal", Rarity = "Rare", Chance = 2.013958126, BasePrice = 3600, Power = 2.2 },
 
-	{ Id = "EmberGeode", Name = "Ember Geode", Rarity = "Epic", Chance = 1.691724826, BasePrice = 7500 },
-	{ Id = "FrostCrystal", Name = "Frost Crystal", Rarity = "Epic", Chance = 1.480259222, BasePrice = 10000 },
-	{ Id = "Stormglass", Name = "Stormglass", Rarity = "Epic", Chance = 1.268793619, BasePrice = 14000 },
-	{ Id = "RunedGranite", Name = "Runed Granite", Rarity = "Epic", Chance = 1.057328016, BasePrice = 19000 },
-	{ Id = "ManaOre", Name = "Mana Ore", Rarity = "Epic", Chance = 0.845862413, BasePrice = 26000 },
-	{ Id = "BrassheartQuartz", Name = "Brassheart Quartz", Rarity = "Epic", Chance = 0.704885344, BasePrice = 35000 },
+	{ Id = "EmberGeode", Name = "Ember Geode", Rarity = "Epic", Chance = 1.691724826, BasePrice = 7500, Power = 2.25 },
+	{ Id = "FrostCrystal", Name = "Frost Crystal", Rarity = "Epic", Chance = 1.480259222, BasePrice = 10000, Power = 2.4 },
+	{ Id = "Stormglass", Name = "Stormglass", Rarity = "Epic", Chance = 1.268793619, BasePrice = 14000, Power = 2.55 },
+	{ Id = "RunedGranite", Name = "Runed Granite", Rarity = "Epic", Chance = 1.057328016, BasePrice = 19000, Power = 2.7 },
+	{ Id = "ManaOre", Name = "Mana Ore", Rarity = "Epic", Chance = 0.845862413, BasePrice = 26000, Power = 2.85 },
+	{ Id = "BrassheartQuartz", Name = "Brassheart Quartz", Rarity = "Epic", Chance = 0.704885344, BasePrice = 35000, Power = 3 },
 
-	{ Id = "Sunstone", Name = "Sunstone", Rarity = "Legendary", Chance = 0.483349950, BasePrice = 80000 },
-	{ Id = "Moonstone", Name = "Moonstone", Rarity = "Legendary", Chance = 0.422931206, BasePrice = 110000 },
-	{ Id = "DragonforgeOre", Name = "Dragonforge Ore", Rarity = "Legendary", Chance = 0.362512463, BasePrice = 150000 },
-	{ Id = "PhoenixGeode", Name = "Phoenix Geode", Rarity = "Legendary", Chance = 0.302093719, BasePrice = 210000 },
-	{ Id = "Titanstone", Name = "Titanstone", Rarity = "Legendary", Chance = 0.241674975, BasePrice = 290000 },
-	{ Id = "RoyalAetherite", Name = "Royal Aetherite", Rarity = "Legendary", Chance = 0.201395813, BasePrice = 400000 },
+	{ Id = "Sunstone", Name = "Sunstone", Rarity = "Legendary", Chance = 0.483349950, BasePrice = 80000, Power = 3.2 },
+	{ Id = "Moonstone", Name = "Moonstone", Rarity = "Legendary", Chance = 0.422931206, BasePrice = 110000, Power = 3.4 },
+	{ Id = "DragonforgeOre", Name = "Dragonforge Ore", Rarity = "Legendary", Chance = 0.362512463, BasePrice = 150000, Power = 3.6 },
+	{ Id = "PhoenixGeode", Name = "Phoenix Geode", Rarity = "Legendary", Chance = 0.302093719, BasePrice = 210000, Power = 3.8 },
+	{ Id = "Titanstone", Name = "Titanstone", Rarity = "Legendary", Chance = 0.241674975, BasePrice = 290000, Power = 4 },
+	{ Id = "RoyalAetherite", Name = "Royal Aetherite", Rarity = "Legendary", Chance = 0.201395813, BasePrice = 400000, Power = 4.3 },
 
-	{ Id = "LeviathanPearlstone", Name = "Leviathan Pearlstone", Rarity = "Mythical", Chance = 0.145004985, BasePrice = 1000000 },
-	{ Id = "WorldrootEmerald", Name = "Worldroot Emerald", Rarity = "Mythical", Chance = 0.126879362, BasePrice = 1400000 },
-	{ Id = "OracleOpal", Name = "Oracle Opal", Rarity = "Mythical", Chance = 0.108753739, BasePrice = 2000000 },
-	{ Id = "AstralAdamant", Name = "Astral Adamant", Rarity = "Mythical", Chance = 0.090628116, BasePrice = 2800000 },
-	{ Id = "ChimeraCore", Name = "Chimera Core", Rarity = "Mythical", Chance = 0.072502493, BasePrice = 4000000 },
-	{ Id = "CelestialLodestone", Name = "Celestial Lodestone", Rarity = "Mythical", Chance = 0.060418744, BasePrice = 5600000 },
+	{ Id = "LeviathanPearlstone", Name = "Leviathan Pearlstone", Rarity = "Mythical", Chance = 0.145004985, BasePrice = 1000000, Power = 4.6 },
+	{ Id = "WorldrootEmerald", Name = "Worldroot Emerald", Rarity = "Mythical", Chance = 0.126879362, BasePrice = 1400000, Power = 5 },
+	{ Id = "OracleOpal", Name = "Oracle Opal", Rarity = "Mythical", Chance = 0.108753739, BasePrice = 2000000, Power = 5.4 },
+	{ Id = "AstralAdamant", Name = "Astral Adamant", Rarity = "Mythical", Chance = 0.090628116, BasePrice = 2800000, Power = 5.8 },
+	{ Id = "ChimeraCore", Name = "Chimera Core", Rarity = "Mythical", Chance = 0.072502493, BasePrice = 4000000, Power = 6.3 },
+	{ Id = "CelestialLodestone", Name = "Celestial Lodestone", Rarity = "Mythical", Chance = 0.060418744, BasePrice = 5600000, Power = 6.8 },
 
-	{ Id = "WhisperingVoidstone", Name = "Whispering Voidstone", Rarity = "Secret", Chance = 0.048334995, BasePrice = 15000000 },
-	{ Id = "HiddenGearheart", Name = "Hidden Gearheart", Rarity = "Secret", Chance = 0.042293121, BasePrice = 22000000 },
-	{ Id = "PhantomPrism", Name = "Phantom Prism", Rarity = "Secret", Chance = 0.036251246, BasePrice = 32000000 },
-	{ Id = "EclipseFragment", Name = "Eclipse Fragment", Rarity = "Secret", Chance = 0.030209372, BasePrice = 46000000 },
-	{ Id = "ForbiddenLodestone", Name = "Forbidden Lodestone", Rarity = "Secret", Chance = 0.024167498, BasePrice = 68000000 },
-	{ Id = "SilentSingularity", Name = "Silent Singularity", Rarity = "Secret", Chance = 0.020139581, BasePrice = 100000000 },
+	{ Id = "WhisperingVoidstone", Name = "Whispering Voidstone", Rarity = "Secret", Chance = 0.048334995, BasePrice = 15000000, Power = 9 },
+	{ Id = "HiddenGearheart", Name = "Hidden Gearheart", Rarity = "Secret", Chance = 0.042293121, BasePrice = 22000000, Power = 10.5 },
+	{ Id = "PhantomPrism", Name = "Phantom Prism", Rarity = "Secret", Chance = 0.036251246, BasePrice = 32000000, Power = 12 },
+	{ Id = "EclipseFragment", Name = "Eclipse Fragment", Rarity = "Secret", Chance = 0.030209372, BasePrice = 46000000, Power = 15 },
+	{ Id = "ForbiddenLodestone", Name = "Forbidden Lodestone", Rarity = "Secret", Chance = 0.024167498, BasePrice = 68000000, Power = 18 },
+	{ Id = "SilentSingularity", Name = "Silent Singularity", Rarity = "Secret", Chance = 0.020139581, BasePrice = 100000000, Power = 22 },
 
-	{ Id = "SeraphicSunCore", Name = "Seraphic Sun Core", Rarity = "Godly", Chance = 0.024167498, BasePrice = 300000000 },
-	{ Id = "DivineGearstone", Name = "Divine Gearstone", Rarity = "Godly", Chance = 0.021146560, BasePrice = 450000000 },
-	{ Id = "HeavenforgedCrystal", Name = "Heavenforged Crystal", Rarity = "Godly", Chance = 0.018125623, BasePrice = 675000000 },
-	{ Id = "CreatorKeystone", Name = "Creator Keystone", Rarity = "Godly", Chance = 0.015104686, BasePrice = 1000000000 },
-	{ Id = "OmniscientOpal", Name = "Omniscient Opal", Rarity = "Godly", Chance = 0.012083749, BasePrice = 1500000000 },
-	{ Id = "ThroneheartAetherite", Name = "Throneheart Aetherite", Rarity = "Godly", Chance = 0.010069791, BasePrice = 2250000000 },
+	{ Id = "SeraphicSunCore", Name = "Seraphic Sun Core", Rarity = "Godly", Chance = 0.024167498, BasePrice = 300000000, Power = 28 },
+	{ Id = "DivineGearstone", Name = "Divine Gearstone", Rarity = "Godly", Chance = 0.021146560, BasePrice = 450000000, Power = 34 },
+	{ Id = "HeavenforgedCrystal", Name = "Heavenforged Crystal", Rarity = "Godly", Chance = 0.018125623, BasePrice = 675000000, Power = 42 },
+	{ Id = "CreatorKeystone", Name = "Creator Keystone", Rarity = "Godly", Chance = 0.015104686, BasePrice = 1000000000, Power = 52 },
+	{ Id = "OmniscientOpal", Name = "Omniscient Opal", Rarity = "Godly", Chance = 0.012083749, BasePrice = 1500000000, Power = 64 },
+	{ Id = "ThroneheartAetherite", Name = "Throneheart Aetherite", Rarity = "Godly", Chance = 0.010069791, BasePrice = 2250000000, Power = 75 },
 
-	{ Id = "ChronomancerQuartz", Name = "Chronomancer Quartz", Rarity = "Arcane", Chance = 0.014500499, BasePrice = 7500000000 },
-	{ Id = "SpellboundCogstone", Name = "Spellbound Cogstone", Rarity = "Arcane", Chance = 0.012687936, BasePrice = 11000000000 },
-	{ Id = "MysticAetherite", Name = "Mystic Aetherite", Rarity = "Arcane", Chance = 0.010875374, BasePrice = 16500000000 },
-	{ Id = "AlchemistStarstone", Name = "Alchemist Starstone", Rarity = "Arcane", Chance = 0.009062812, BasePrice = 25000000000 },
-	{ Id = "EnchantedBrassCore", Name = "Enchanted Brass Core", Rarity = "Arcane", Chance = 0.007250249, BasePrice = 37500000000 },
-	{ Id = "SorcererSteamglass", Name = "Sorcerer Steamglass", Rarity = "Arcane", Chance = 0.006041874, BasePrice = 56000000000 },
+	{ Id = "ChronomancerQuartz", Name = "Chronomancer Quartz", Rarity = "Arcane", Chance = 0.014500499, BasePrice = 7500000000, Power = 88 },
+	{ Id = "SpellboundCogstone", Name = "Spellbound Cogstone", Rarity = "Arcane", Chance = 0.012687936, BasePrice = 11000000000, Power = 115 },
+	{ Id = "MysticAetherite", Name = "Mystic Aetherite", Rarity = "Arcane", Chance = 0.010875374, BasePrice = 16500000000, Power = 150 },
+	{ Id = "AlchemistStarstone", Name = "Alchemist Starstone", Rarity = "Arcane", Chance = 0.009062812, BasePrice = 25000000000, Power = 200 },
+	{ Id = "EnchantedBrassCore", Name = "Enchanted Brass Core", Rarity = "Arcane", Chance = 0.007250249, BasePrice = 37500000000, Power = 260 },
+	{ Id = "SorcererSteamglass", Name = "Sorcerer Steamglass", Rarity = "Arcane", Chance = 0.006041874, BasePrice = 56000000000, Power = 350 },
 
-	{ Id = "SovereignCogstone", Name = "Sovereign Cogstone", Rarity = "Clockwork", Chance = 0.006041874, BasePrice = 200000000000 },
-	{ Id = "BrassTimecore", Name = "Brass Timecore", Rarity = "Clockwork", Chance = 0.005286640, BasePrice = 300000000000 },
-	{ Id = "PendulumPrism", Name = "Pendulum Prism", Rarity = "Clockwork", Chance = 0.004531406, BasePrice = 450000000000 },
-	{ Id = "SteamheartOre", Name = "Steamheart Ore", Rarity = "Clockwork", Chance = 0.003776171, BasePrice = 675000000000 },
-	{ Id = "AutomatonSoulstone", Name = "Automaton Soulstone", Rarity = "Clockwork", Chance = 0.003020937, BasePrice = 1000000000000 },
-	{ Id = "GrandmasterGeargem", Name = "Grandmaster Geargem", Rarity = "Clockwork", Chance = 0.002517448, BasePrice = 1500000000000 },
+	{ Id = "SovereignCogstone", Name = "Sovereign Cogstone", Rarity = "Clockwork", Chance = 0.006041874, BasePrice = 200000000000, Power = 500 },
+	{ Id = "BrassTimecore", Name = "Brass Timecore", Rarity = "Clockwork", Chance = 0.005286640, BasePrice = 300000000000, Power = 650 },
+	{ Id = "PendulumPrism", Name = "Pendulum Prism", Rarity = "Clockwork", Chance = 0.004531406, BasePrice = 450000000000, Power = 850 },
+	{ Id = "SteamheartOre", Name = "Steamheart Ore", Rarity = "Clockwork", Chance = 0.003776171, BasePrice = 675000000000, Power = 1100 },
+	{ Id = "AutomatonSoulstone", Name = "Automaton Soulstone", Rarity = "Clockwork", Chance = 0.003020937, BasePrice = 1000000000000, Power = 1500 },
+	{ Id = "GrandmasterGeargem", Name = "Grandmaster Geargem", Rarity = "Clockwork", Chance = 0.002517448, BasePrice = 1500000000000, Power = 2000 },
 
-	{ Id = "EmberRuneCore", Name = "Ember Rune Core", Rarity = "Runeforged", Chance = 0.002416750, BasePrice = 6000000000000 },
-	{ Id = "FrostRuneCrystal", Name = "Frost Rune Crystal", Rarity = "Runeforged", Chance = 0.002114656, BasePrice = 9000000000000 },
-	{ Id = "StormScribedStone", Name = "Storm-Scribed Stone", Rarity = "Runeforged", Chance = 0.001812562, BasePrice = 14000000000000 },
-	{ Id = "BloodironGlyphstone", Name = "Bloodiron Glyphstone", Rarity = "Runeforged", Chance = 0.001510469, BasePrice = 21000000000000 },
-	{ Id = "ElderRuneheart", Name = "Elder Runeheart", Rarity = "Runeforged", Chance = 0.001208375, BasePrice = 32000000000000 },
-	{ Id = "RuneforgeNexus", Name = "Runeforge Nexus", Rarity = "Runeforged", Chance = 0.001006979, BasePrice = 48000000000000 },
+	{ Id = "EmberRuneCore", Name = "Ember Rune Core", Rarity = "Runeforged", Chance = 0.002416750, BasePrice = 6000000000000, Power = 3000 },
+	{ Id = "FrostRuneCrystal", Name = "Frost Rune Crystal", Rarity = "Runeforged", Chance = 0.002114656, BasePrice = 9000000000000, Power = 4000 },
+	{ Id = "StormScribedStone", Name = "Storm-Scribed Stone", Rarity = "Runeforged", Chance = 0.001812562, BasePrice = 14000000000000, Power = 5500 },
+	{ Id = "BloodironGlyphstone", Name = "Bloodiron Glyphstone", Rarity = "Runeforged", Chance = 0.001510469, BasePrice = 21000000000000, Power = 7500 },
+	{ Id = "ElderRuneheart", Name = "Elder Runeheart", Rarity = "Runeforged", Chance = 0.001208375, BasePrice = 32000000000000, Power = 10000 },
+	{ Id = "RuneforgeNexus", Name = "Runeforge Nexus", Rarity = "Runeforged", Chance = 0.001006979, BasePrice = 48000000000000, Power = 14000 },
 
-	{ Id = "AetherCrownstone", Name = "Aether Crownstone", Rarity = "Aetherbound", Chance = 0.001208375, BasePrice = 200000000000000 },
-	{ Id = "InfiniteSkycore", Name = "Infinite Skycore", Rarity = "Aetherbound", Chance = 0.001057328, BasePrice = 320000000000000 },
-	{ Id = "CelestialEngineHeart", Name = "Celestial Engine Heart", Rarity = "Aetherbound", Chance = 0.000906281, BasePrice = 500000000000000 },
-	{ Id = "StarfurnaceCrystal", Name = "Starfurnace Crystal", Rarity = "Aetherbound", Chance = 0.000755234, BasePrice = 800000000000000 },
-	{ Id = "EternityGearstone", Name = "Eternity Gearstone", Rarity = "Aetherbound", Chance = 0.000604187, BasePrice = 1250000000000000 },
-	{ Id = "StoneboundPrime", Name = "Stonebound Prime", Rarity = "Aetherbound", Chance = 0.000503490, BasePrice = 2000000000000000 },
+	{ Id = "AetherCrownstone", Name = "Aether Crownstone", Rarity = "Aetherbound", Chance = 0.001208375, BasePrice = 200000000000000, Power = 25000 },
+	{ Id = "InfiniteSkycore", Name = "Infinite Skycore", Rarity = "Aetherbound", Chance = 0.001057328, BasePrice = 320000000000000, Power = 35000 },
+	{ Id = "CelestialEngineHeart", Name = "Celestial Engine Heart", Rarity = "Aetherbound", Chance = 0.000906281, BasePrice = 500000000000000, Power = 50000 },
+	{ Id = "StarfurnaceCrystal", Name = "Starfurnace Crystal", Rarity = "Aetherbound", Chance = 0.000755234, BasePrice = 800000000000000, Power = 70000 },
+	{ Id = "EternityGearstone", Name = "Eternity Gearstone", Rarity = "Aetherbound", Chance = 0.000604187, BasePrice = 1250000000000000, Power = 100000 },
+	{ Id = "StoneboundPrime", Name = "Stonebound Prime", Rarity = "Aetherbound", Chance = 0.000503490, BasePrice = 2000000000000000, Power = 150000 },
 }
 
 -- Compatibility alias for the existing Index screen.
@@ -174,28 +183,69 @@ Config.Mutations = {
 	{ Name = "Aetherbound", Weight = 0.05, PriceFactor = 35, EffectFactor = 4, Color = Color3.fromRGB(120, 235, 255) },
 }
 
+-- Two ores that combine, or three of one element, make every stone worth more.
+Config.ComboBonus = { Pair = 1.25, Pure = 1.5 }
+
+-- What the drill brings up. Letter is how the server tells clients about them.
 Config.MaterialStones = {
-	Basic = { Id = "Basic", Name = "Basic Stone", Value = 3, Color = Color3.fromRGB(115, 120, 130), Material = Enum.Material.Slate },
-	Gold = { Id = "Gold", Name = "Gold Material Stone", Value = 9, Color = Color3.fromRGB(235, 185, 55), Material = Enum.Material.Metal },
+	Basic = { Id = "Basic", Name = "Basic Stone", Letter = "B", Value = 3, Color = Color3.fromRGB(115, 120, 130), Material = Enum.Material.Slate },
+	Gold = { Id = "Gold", Name = "Gold Stone", Letter = "G", Value = 9, Color = Color3.fromRGB(235, 185, 55), Material = Enum.Material.Foil },
+	Crystal = { Id = "Crystal", Name = "Crystal Stone", Letter = "C", Value = 36, Color = Color3.fromRGB(92, 214, 255), Material = Enum.Material.Glass },
+	Star = { Id = "Star", Name = "Star Stone", Letter = "S", Value = 240, Color = Color3.fromRGB(255, 130, 235), Material = Enum.Material.Neon },
 }
+Config.MaterialOrder = { "Basic", "Gold", "Crystal", "Star" }
+Config.MaterialByLetter = {}
+for _, material in pairs(Config.MaterialStones) do
+	Config.MaterialByLetter[material.Letter] = material
+end
+
 Config.Extractor = {
 	Interval = 10,
-	MinInterval = 3,
+	MinInterval = 1.5,
 	StonesPerCycle = 1,
-	ConveyorCapacity = 18,
 	BeltTravelSeconds = 3, -- chute, belt and drop, as shown by FactoryVisuals
 }
 Config.RefineryQueue = {
 	SecondsPerStone = 2,
-	MaxQueue = 24,
-	OutputCapacity = 24,
 	BeltTravelSeconds = 3.85,
 }
 -- Studs per second. Stones and belt slats both use these, so they move together.
 Config.BeltSpeed = { Raw = 4.2, Refined = 8.1 }
-Config.FactoryUpgrade = {
-	BaseCost = 100,
-	ProductionMultiplier = 0.25,
+-- The machine parts players improve one by one. Prices were balanced with
+-- studio-tools/economy-ores.js: a few minutes each at first, about three and a
+-- half hours for all of them, together with better ores.
+Config.MaxPartLevel = 10
+Config.MachineParts = {
+	{ Id = "Drill", Name = "Drill Head", Machine = "Extractor", BaseCost = 60, Growth = 2.5, About = "Digs faster" },
+	{ Id = "Elevator", Name = "Bucket Lift", Machine = "Extractor", BaseCost = 150, Growth = 2.5, About = "More stones each time" },
+	{ Id = "Scanner", Name = "Ore Scanner", Machine = "Extractor", BaseCost = 220, Growth = 2.5, About = "Finds rarer stones" },
+	{ Id = "Press", Name = "Stone Press", Machine = "Refinery", BaseCost = 110, Growth = 2.5, About = "Refined stones sell for more" },
+	{ Id = "Boiler", Name = "Steam Boiler", Machine = "Refinery", BaseCost = 260, Growth = 2.5, About = "Refines faster, sometimes twice" },
+	{ Id = "Bins", Name = "Storage Bins", Machine = "Factory", BaseCost = 90, Growth = 2.4, About = "Hold more, longer night shifts" },
+}
+Config.PartEffect = {
+	DrillSpeed = 0.25,
+	ElevatorYield = 0.1,
+	PressValue = 0.25,
+	BoilerSpeed = 0.25,
+	BoilerDouble = 6, -- percent per level, like the scanner numbers
+	ScannerGold = 3,
+	ScannerCrystal = 0.8,
+	ScannerCrystalFrom = 3,
+	ScannerStar = 0.2,
+	ScannerStarFrom = 6,
+	BinBase = 18,
+	BinPerLevel = 3,
+}
+-- While the player is away. Hours grow with the bins.
+Config.NightShift = { Share = 0.5, BaseHours = 2, HoursPerBinLevel = 0.6, MinSeconds = 300 }
+-- Starting the factory over for a permanent bonus.
+Config.Refit = { FirstNeeds = 36, MorePerRefit = 6, ValueBonus = 0.5, Luck = 2 }
+-- Shards from crushing a stone, by rarity tier, and what they buy.
+Config.Shards = {
+	Yield = { 1, 3, 8, 20, 50, 120, 300, 700, 1500, 3500, 8000 },
+	ImproveCost = { 6, 18, 50 }, -- to the 2nd, 3rd and best class
+	AddTraitCost = { 10, 30, 90 }, -- the 1st, 2nd and 3rd trait
 }
 Config.LuckUpgrade = {
 	BaseCost = 500,
@@ -257,12 +307,73 @@ function Config.NewTraitTotals()
 		Profit = 0, ProductionSpeed = 0, Yield = 0, MutationChance = 0, JackpotChance = 0,
 		LuckMultiplier = 1, ValueMultiplier = 1, StoneMultiplier = 1, SpeedMultiplier = 1, RefineMultiplier = 1,
 		Specials = {},
+		Ores = {}, -- Ids of the ores in this machine
 	}
+end
+
+-- The machine a slot belongs to, and its place there (1 to 3).
+function Config.GetSlotMachine(slot)
+	local index = math.floor((slot - 1) / Config.SlotsPerMachine)
+	return Config.SlotMachines[index + 1], slot - index * Config.SlotsPerMachine
+end
+
+-- The one machine a stone's traits work in, or "Global" when it is not just one.
+function Config.GetBestMachine(stone)
+	local best
+	for _, trait in ipairs(stone.Traits or {}) do
+		if trait.Assignment and trait.Assignment ~= "Global" then
+			if best and best ~= trait.Assignment then
+				return "Global"
+			end
+			best = trait.Assignment
+		end
+	end
+	return best or "Global"
+end
+
+-- The first slot of a machine.
+function Config.GetFirstSlot(machine)
+	return machine == "Refinery" and Config.SlotsPerMachine + 1 or 1
+end
+
+-- What the ores in one machine do to the value of its stones. Their extra value
+-- adds up, then a combination multiplies it. Returns the power and the combo.
+function Config.GetOrePower(ids)
+	local power, elements = 1, {}
+	for _, id in ipairs(ids) do
+		local ore = stoneById[id]
+		if ore then
+			power += ore.Power - 1
+			table.insert(elements, StoneThemes.Get(id).Element)
+		end
+	end
+	local combo = StoneThemes.FindCombo(elements)
+	if combo then
+		power *= Config.GetComboBonus(combo)
+	end
+	return power, combo
+end
+
+function Config.GetComboBonus(combo)
+	return combo.Effect == "Resonance" and Config.ComboBonus.Pure or Config.ComboBonus.Pair
+end
+
+-- 1.25 -> "x1.25", 25000 -> "x25,000"
+function Config.PowerText(power)
+	local text = power < 100 and string.format("%g", math.floor(power * 100 + 0.5) / 100) or string.format("%.0f", power)
+	local count
+	repeat
+		text, count = string.gsub(text, "^(%d+)(%d%d%d)", "%1,%2")
+	until count == 0
+	return "x" .. text
 end
 
 -- Adds an equipped stone's traits. With a machine, only what works there: the
 -- traits of stones assigned to it, plus Luck and special traits from any slot.
 function Config.AddStoneTraits(totals, stone, machine)
+	if machine and stone.Assignment == machine then
+		table.insert(totals.Ores, stone.Id)
+	end
 	for _, trait in ipairs(stone.Traits or {}) do
 		local special = specialById[trait.Name]
 		if special then
@@ -288,38 +399,163 @@ end
 
 -- Extractor output for a factory level and its summed trait percentages.
 -- Used by the server to produce stones and by the inspection UI to show them.
-function Config.GetExtractorStats(level, totals)
-	local levelMultiplier = 1 + math.max(0, level - 1) * Config.FactoryUpgrade.ProductionMultiplier
+local partById = {}
+for _, part in ipairs(Config.MachineParts) do
+	partById[part.Id] = part
+end
+
+function Config.GetPart(id)
+	return partById[id]
+end
+
+-- Price of a part's next level, or nil when it is finished.
+function Config.GetPartCost(id, level)
+	local part = partById[id]
+	if not part or level >= Config.MaxPartLevel then
+		return nil
+	end
+	return math.floor(part.BaseCost * part.Growth ^ level + 0.5)
+end
+
+function Config.GetPartTotal(parts)
+	local total = 0
+	for _, part in ipairs(Config.MachineParts) do
+		total += parts[part.Id] or 0
+	end
+	return total
+end
+
+function Config.GetBinCapacity(parts)
+	return Config.PartEffect.BinBase + Config.PartEffect.BinPerLevel * (parts.Bins or 0)
+end
+
+function Config.GetNightHours(parts)
+	return Config.NightShift.BaseHours + Config.NightShift.HoursPerBinLevel * (parts.Bins or 0)
+end
+
+function Config.GetRefitNeed(refits)
+	return math.min(#Config.MachineParts * Config.MaxPartLevel, Config.Refit.FirstNeeds + Config.Refit.MorePerRefit * refits)
+end
+
+-- Extractor numbers, used by the server and by every window that shows them.
+function Config.GetExtractorStats(parts, totals)
+	local effect = Config.PartEffect
+	local scanner = parts.Scanner or 0
 	local interval = math.max(
 		Config.Extractor.MinInterval,
-		Config.Extractor.Interval / levelMultiplier / (1 + totals.ProductionSpeed / 100) / totals.SpeedMultiplier
+		Config.Extractor.Interval / (1 + effect.DrillSpeed * (parts.Drill or 0)) / (1 + totals.ProductionSpeed / 100) / totals.SpeedMultiplier
 	)
-	local stonesPerCycle = math.max(1, Config.Extractor.StonesPerCycle * (1 + totals.Yield / 100) * totals.StoneMultiplier)
-	local goldChance = math.clamp(totals.MutationChance, 0, 100)
-	local basic, gold = Config.MaterialStones.Basic.Value, Config.MaterialStones.Gold.Value
+	local stonesPerCycle = math.max(1, Config.Extractor.StonesPerCycle
+		* (1 + effect.ElevatorYield * (parts.Elevator or 0)) * (1 + totals.Yield / 100) * totals.StoneMultiplier)
+	-- The rarest are decided first; what is left can still be gold.
+	local star = scanner >= effect.ScannerStarFrom and effect.ScannerStar * (scanner - effect.ScannerStarFrom + 1) or 0
+	local crystal = scanner >= effect.ScannerCrystalFrom and effect.ScannerCrystal * (scanner - effect.ScannerCrystalFrom + 1) or 0
+	local gold = math.clamp(totals.MutationChance + effect.ScannerGold * scanner, 0, 100 - star - crystal)
+	local power = Config.GetOrePower(totals.Ores)
+	local values = Config.MaterialStones
+	local average = values.Basic.Value
+		+ (values.Gold.Value - values.Basic.Value) * gold / 100
+		+ (values.Crystal.Value - values.Basic.Value) * crystal / 100
+		+ (values.Star.Value - values.Basic.Value) * star / 100
 	return {
 		Interval = interval,
 		StonesPerCycle = stonesPerCycle,
-		GoldChance = goldChance,
-		-- Base stone value, before Refinery profit and sale bonuses.
-		ValuePerMinute = 60 / interval * stonesPerCycle * (basic + (gold - basic) * goldChance / 100),
+		GoldChance = gold,
+		CrystalChance = crystal,
+		StarChance = star,
+		OrePower = power,
+		Ores = totals.Ores,
+		-- Raw stone value, before Refinery and sale bonuses.
+		ValuePerMinute = 60 / interval * stonesPerCycle * average * power,
 	}
 end
 
 -- Refinery speed and sale prices, shared the same way.
-function Config.GetRefineryStats(level, totals)
-	local levelMultiplier = 1 + math.max(0, level - 1) * Config.FactoryUpgrade.ProductionMultiplier
-	local saleMultiplier = (1 + totals.Profit / 100) * levelMultiplier * totals.ValueMultiplier
-	local function salePrice(id)
-		return math.floor(Config.MaterialStones[id].Value * saleMultiplier + 0.5)
+function Config.GetRefineryStats(parts, totals, refits)
+	local effect = Config.PartEffect
+	local boiler = parts.Boiler or 0
+	local saleMultiplier = (1 + totals.Profit / 100) * (1 + effect.PressValue * (parts.Press or 0))
+		* totals.ValueMultiplier * (1 + Config.Refit.ValueBonus * (refits or 0))
+	local power = Config.GetOrePower(totals.Ores)
+	local prices = {}
+	for id, material in pairs(Config.MaterialStones) do
+		prices[id] = math.floor(material.Value * saleMultiplier * power + 0.5)
 	end
 	return {
-		SecondsPerStone = Config.RefineryQueue.SecondsPerStone / levelMultiplier / (1 + totals.ProductionSpeed / 100) / totals.SpeedMultiplier,
-		StonesPerStone = totals.RefineMultiplier,
+		SecondsPerStone = Config.RefineryQueue.SecondsPerStone / (1 + effect.BoilerSpeed * boiler) / (1 + totals.ProductionSpeed / 100) / totals.SpeedMultiplier,
+		StonesPerStone = totals.RefineMultiplier * (1 + effect.BoilerDouble * boiler / 100),
+		DoubleChance = effect.BoilerDouble * boiler,
 		JackpotChance = totals.JackpotChance,
-		BasicPrice = salePrice("Basic"),
-		GoldPrice = salePrice("Gold"),
+		OrePower = power,
+		Ores = totals.Ores,
+		SaleMultiplier = saleMultiplier, -- without the ores
+		Prices = prices, -- with this machine's ores, for stones made without any
 	}
+end
+
+-- Credits a minute if every stone is carried on without waiting.
+function Config.GetIncome(parts, extractorTotals, refineryTotals, refits)
+	local dig = Config.GetExtractorStats(parts, extractorTotals)
+	local refine = Config.GetRefineryStats(parts, refineryTotals, refits)
+	local dug = 60 / dig.Interval * dig.StonesPerCycle
+	local flow = math.min(1, 60 / refine.SecondsPerStone / dug)
+	return dig.ValuePerMinute * flow * refine.StonesPerStone * refine.SaleMultiplier * refine.OrePower
+		* (1 + refine.JackpotChance / 100 * (Config.JackpotMultiplier - 1))
+end
+
+-- Shards for crushing a stone. Mutations are worth more.
+function Config.GetShardYield(stone)
+	local base = Config.Shards.Yield[Config.GetRarity(stone.Rarity).Tier] or 1
+	return math.floor(base * (Config.GetMutation(stone.Mutation).EffectFactor or 1) + 0.5)
+end
+
+-- 1 to 4 for a normal trait, nil for a special one.
+function Config.GetTraitClass(trait)
+	for index, class in ipairs(Config.TraitClasses) do
+		if class.Name == trait.Class then
+			return index
+		end
+	end
+	return nil
+end
+
+-- Shards to improve trait number `index`, or to add one when it is nil.
+-- Returns nil when that is not possible.
+function Config.GetTraitCost(stone, index)
+	local traits = stone.Traits or {}
+	if index then
+		local class = traits[index] and Config.Traits[traits[index].Name] and Config.GetTraitClass(traits[index])
+		return class and Config.Shards.ImproveCost[class] or nil
+	end
+	return Config.Shards.AddTraitCost[#traits + 1]
+end
+
+-- Stones that "crush duplicates" takes: not the best of their kind, not in a
+-- slot, and without a special trait.
+function Config.GetDuplicates(inventory, equipped)
+	local used, best = {}, {}
+	for slot = 1, Config.MaxEquipmentSlots do
+		if equipped[slot] then
+			used[equipped[slot]] = true
+		end
+	end
+	for _, stone in ipairs(inventory) do
+		local current = best[stone.Id]
+		if not current or (stone.Price or 0) > (current.Price or 0) then
+			best[stone.Id] = stone
+		end
+	end
+	local list = {}
+	for _, stone in ipairs(inventory) do
+		local special = false
+		for _, trait in ipairs(stone.Traits or {}) do
+			special = special or Config.GetSpecialTrait(trait.Name) ~= nil
+		end
+		if best[stone.Id] ~= stone and not used[stone.Uid] and not special then
+			table.insert(list, stone)
+		end
+	end
+	return list
 end
 
 function Config.GetMaterialStone(id)

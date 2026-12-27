@@ -216,6 +216,7 @@ function Components.IconButton(props)
 		StrokeColor = accent,
 		StrokeThickness = 2,
 		Stroke = not image,
+		Ornate = false,
 		Text = "",
 		Corner = Theme.CornerPill,
 		Parent = holder,

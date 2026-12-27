@@ -15,8 +15,7 @@ local CONTROL_WIDTH = 232
 local function settingRow(parent, order, title, hint)
 	local row = UIKit.Panel({
 		Size = UDim2.new(1, 0, 0, 68),
-		Color = Theme.Colors.PanelAlt,
-		Transparency = 0.25,
+		Ornate = true,
 		LayoutOrder = order,
 		Parent = parent,
 	})
@@ -117,36 +116,41 @@ function SettingsScreen.New(parent, options)
 
 	local screen = { Instance = root }
 
+	local function changed()
+		RollSettings.Save()
+		screen:Refresh()
+	end
+
 	local showAnimations = choice(
 		settingRow(body, 1, "Roll animations", "The full screen reveal. Roll cards always show."),
 		{ "ON", "OFF" },
 		function(index)
 			RollSettings.Animations = index == 1
-			screen:Refresh()
+			changed()
 		end
 	)
 	local modeRow = settingRow(body, 2, "Choose by", "Pick a rarity, or a 1 in N chance.")
 	local showMode = choice(modeRow, { "RARITY", "ODDS" }, function(index)
 		RollSettings.Mode = index == 1 and "Rarity" or "Odds"
-		screen:Refresh()
+		changed()
 	end)
 
 	local rarityRow = settingRow(body, 3, "Lowest rarity", "This rarity and above always animate.")
 	local showRarity = stepper(rarityRow, function(step)
 		local tier = math.clamp(Config.GetRarity(RollSettings.MinRarity).Tier + step, 1, #Config.Rarities)
 		RollSettings.MinRarity = Config.Rarities[tier].Name
-		screen:Refresh()
+		changed()
 	end)
 	local newRow = settingRow(body, 4, "New stones", "Animate the first time you roll any stone.")
 	local showNew = choice(newRow, { "ON", "OFF" }, function(index)
 		RollSettings.NewStones = index == 1
-		screen:Refresh()
+		changed()
 	end)
 
 	local specialRow = settingRow(body, 5, "Special traits", "Animate any stone that has one, even a Common.")
 	local showSpecial = choice(specialRow, { "ON", "OFF" }, function(index)
 		RollSettings.SpecialTraits = index == 1
-		screen:Refresh()
+		changed()
 	end)
 
 	local oddsRow = settingRow(body, 6, "Lowest odds", "Only rolls this rare or rarer animate.")
@@ -154,7 +158,7 @@ function SettingsScreen.New(parent, options)
 		local choices = RollSettings.OddsChoices
 		local index = math.clamp((table.find(choices, RollSettings.MinOdds) or 1) + step, 1, #choices)
 		RollSettings.MinOdds = choices[index]
-		screen:Refresh()
+		changed()
 	end)
 
 	function screen:Refresh()

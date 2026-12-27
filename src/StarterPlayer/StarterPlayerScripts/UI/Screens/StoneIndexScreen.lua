@@ -4,6 +4,7 @@ local UserInputService = game:GetService("UserInputService")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Theme = require(script.Parent.Parent:WaitForChild("Theme"))
 local UIKit = require(script.Parent.Parent:WaitForChild("UIKit"))
+local StoneIcon = require(script.Parent.Parent:WaitForChild("StoneIcon"))
 local Assets = require(script.Parent.Parent:WaitForChild("Assets"))
 local StateStore = require(script.Parent.Parent:WaitForChild("StateStore"))
 
@@ -314,7 +315,7 @@ function StoneIndexScreen.New(parent, options)
 	addCornerAndStroke(filters, Theme.CornerPill, Theme.Colors.Stroke, 1, 0.5)
 	local filterLayout = UIKit.ListLayout(filters, Enum.FillDirection.Horizontal, 10, Enum.HorizontalAlignment.Left, Enum.VerticalAlignment.Center)
 
-	local foundOnlyButton = UIKit.Button({
+	local foundOnlyButton = UIKit.Button({ Ornate = false,
 		Name = "FoundOnly",
 		Size = UDim2.fromOffset(98, 30),
 		Position = UDim2.new(1, -366, 0, 2),
@@ -328,7 +329,7 @@ function StoneIndexScreen.New(parent, options)
 	})
 	foundOnlyButton.Name = "FoundOnly"
 	local foundOnlyStroke = foundOnlyButton:FindFirstChildOfClass("UIStroke")
-	local foundOnlyArt = addIndexArt(foundOnlyButton, "ToggleArt", "FoundToggle", Rect.new(210, 44, 903, 296), 0.14)
+	local foundOnlyArt = UIKit.Art("RarityButton", { ZIndex = 1, Parent = foundOnlyButton })
 	local foundOnlyLabel
 	if foundOnlyArt then
 		foundOnlyButton.BackgroundTransparency = 1
@@ -336,8 +337,7 @@ function StoneIndexScreen.New(parent, options)
 		foundOnlyButton.ZIndex = 2
 		foundOnlyLabel = UIKit.Label({
 			Name = "Caption",
-			Size = UDim2.new(0.70, -6, 1, 0),
-			Position = UDim2.new(0.30, 2, 0, 0),
+			Size = UDim2.fromScale(1, 1),
 			Text = "FOUND ONLY",
 			Font = Theme.Fonts.SubHeading,
 			TextSize = 7,
@@ -435,6 +435,7 @@ function StoneIndexScreen.New(parent, options)
 		AlignX = Enum.TextXAlignment.Center,
 		Parent = details,
 	})
+	local detailModel = StoneIcon.New({ Size = UDim2.fromScale(1, 1), Spin = true, Parent = detailIcon })
 	local detailName = UIKit.Label({
 		Name = "StoneName",
 		Size = UDim2.new(1, -28, 0, 42),
@@ -546,7 +547,7 @@ function StoneIndexScreen.New(parent, options)
 			foundOnlyLabel.TextColor3 = foundOnly and Theme.Colors.Success or Theme.Colors.SubText
 		end
 		if foundOnlyArt then
-			foundOnlyArt.ImageColor3 = foundOnly and Color3.fromRGB(210, 255, 228) or Color3.new(1, 1, 1)
+			foundOnlyArt.ImageColor3 = foundOnly and Color3.fromRGB(140, 255, 180) or Color3.new(1, 1, 1)
 		end
 		if foundOnlyStroke then
 			foundOnlyStroke.Transparency = foundOnly and 0.05 or 0.5
@@ -571,6 +572,7 @@ function StoneIndexScreen.New(parent, options)
 		if not definition then
 			detailStripe.BackgroundColor3 = Theme.Colors.Accent
 			detailIcon.Text = "◆"
+			detailModel:Set(nil)
 			detailIcon.TextColor3 = Theme.Colors.Accent
 			detailName.Text = "SELECT A STONE"
 			detailRarity.Text = "Browse your collection"
@@ -585,7 +587,8 @@ function StoneIndexScreen.New(parent, options)
 		local color = discovered and Theme.RarityColor(definition.Rarity) or Theme.Colors.Disabled
 		detailStripe.BackgroundColor3 = color
 		detailIcon.TextColor3 = color
-		detailIcon.Text = discovered and "◆" or "?"
+		detailIcon.Text = discovered and "" or "?"
+		detailModel:Set(discovered and { Uid = definition.Id, Name = definition.Name, Rarity = definition.Rarity, Mutation = "None" } or nil)
 		detailName.Text = discovered and string.upper(definition.Name) or "UNDISCOVERED STONE"
 		detailRarity.Text = discovered and string.upper(definition.Rarity) or "LOCKED"
 		detailRarity.TextColor3 = color
@@ -593,11 +596,11 @@ function StoneIndexScreen.New(parent, options)
 		if discovered then
 			local count = ownedCount(definition.Id)
 			detailStats.Text = string.format(
-				"DROP CHANCE    %.6f%%\nBASE VALUE      %s Credits\nOWNED           %d\nINDEX ID        %s",
+				"STONE VALUE     %s\nDROP CHANCE    %.6f%%\nPRICE              %s Credits\nOWNED           %d",
+				Config.PowerText(definition.Power),
 				definition.Chance or 0,
 				commaNumber(definition.BasePrice),
-				count,
-				definition.Id
+				count
 			)
 			detailHint.Text = count > 0
 				and "Owned copies can be managed from INVENTORY."
@@ -625,7 +628,7 @@ function StoneIndexScreen.New(parent, options)
 		local discovered = isDiscovered(definition.Id)
 		local rarityColor = discovered and Theme.RarityColor(definition.Rarity) or Theme.Colors.Disabled
 		local count = discovered and ownedCount(definition.Id) or 0
-		local card = UIKit.Button({
+		local card = UIKit.Button({ Ornate = false,
 			Name = "Stone_" .. definition.Id,
 			Size = UDim2.fromScale(1, 1),
 			Color = Theme.Colors.PanelAlt,
@@ -675,6 +678,12 @@ function StoneIndexScreen.New(parent, options)
 			Parent = iconGlow,
 		})
 		iconLabel.Name = "Icon"
+		if discovered then
+			-- The real stone, a little larger than its glow.
+			iconLabel.Visible = false
+			StoneIcon.New({ Size = UDim2.fromScale(1.3, 1.3), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), Parent = iconGlow })
+				:Set({ Uid = definition.Id, Name = definition.Name, Rarity = definition.Rarity, Mutation = "None" })
+		end
 		local nameLabel = UIKit.Label({
 			Name = "StoneName",
 			Size = UDim2.new(1, -14, 0, 30),
@@ -784,7 +793,7 @@ function StoneIndexScreen.New(parent, options)
 	for order, rarityName in ipairs(RARITIES) do
 		local color = rarityName == "All" and Theme.Colors.Accent or Theme.RarityColor(rarityName)
 		local width = math.max(60, #rarityName * 7 + 24)
-		local button = UIKit.Button({
+		local button = UIKit.Button({ Ornate = false,
 			Name = "Filter_" .. rarityName,
 			Size = UDim2.fromOffset(width, 28),
 			Color = Theme.Colors.PanelAlt,
@@ -1063,7 +1072,7 @@ function StoneIndexScreen.New(parent, options)
 			detailRarity.Size = UDim2.new(1, -28, 0, 18)
 			detailRarity.Position = UDim2.fromOffset(14, 91)
 			detailRarity.TextSize = 8
-			detailDivider.Position = UDim2.fromOffset(16, 116)
+			detailDivider.Visible = false
 			detailStats.Size = UDim2.new(1, -32, 0, 62)
 			detailStats.Position = UDim2.fromOffset(16, 126)
 			detailStats.TextSize = 8

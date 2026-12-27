@@ -15,6 +15,9 @@ local StoneIcon = require(script.Parent:WaitForChild("StoneIcon"))
 
 local Cinematics = {}
 
+-- Each scene is built straight above the player. A stage further away makes the
+-- map's lamps take longer to come back afterwards.
+local STAGE_HEIGHT = 230
 local ORIGIN = Vector3.new(0, 500, 0)
 -- Lights placed on a fresh stage take seconds to show up, ambient light does
 -- not, so it does most of the work. The old values are put back afterwards.
@@ -44,6 +47,10 @@ local SOUNDS = {
 	Whoosh = "rbxassetid://9120286277",
 	Shimmer = "rbxassetid://1841209502",
 }
+
+-- The recordings differ a lot: the explosion is several times louder than the
+-- rest. These bring them all in line with the other sounds in the game.
+local LOUDNESS = { Boom = 0.3, Splash = 0.45, Thud = 0.45, Whoosh = 0.7, Shimmer = 0.8 }
 
 local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
 local FIRE = "rbxasset://textures/particles/fire_main.dds"
@@ -82,6 +89,7 @@ Stage.__index = Stage
 
 function Stage.new(result, power)
 	local self = setmetatable({}, Stage)
+	ORIGIN = workspace.CurrentCamera.Focus.Position + Vector3.new(0, STAGE_HEIGHT, 0)
 	self.Folder = Instance.new("Folder")
 	self.Folder.Name = "RollCinematic"
 	self.Color = Config.GetMutation(result.Mutation).Color or Theme.RarityColor(result.Rarity)
@@ -353,7 +361,7 @@ function Stage:Sound(key, volume, speed)
 	end
 	local sound = Instance.new("Sound")
 	sound.SoundId = SOUNDS[key]
-	sound.Volume = volume or 0.5
+	sound.Volume = (volume or 0.5) * LOUDNESS[key]
 	sound.PlaybackSpeed = speed or 1
 	sound.Parent = SoundService
 	sound:Play()

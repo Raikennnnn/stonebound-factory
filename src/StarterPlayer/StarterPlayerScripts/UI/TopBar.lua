@@ -42,13 +42,34 @@ function TopBar.New(parent, callbacks)
 		IconKey = "Inventory", Label = "INVENTORY", Accent = Theme.Colors.AccentAlt, Size = 70,
 		LayoutOrder = 2, Parent = leftCluster, OnClick = callbacks.OnInventory,
 	})
-	Components.IconButton({
+	local quests = Components.IconButton({
 		IconKey = "Quests", Label = "QUESTS", Accent = Theme.Colors.Warning, Badge = "!", Size = 70,
 		LayoutOrder = 3, Parent = leftCluster, OnClick = callbacks.OnQuests,
 	})
 	Components.IconButton({
 		IconKey = "Settings", Label = "SETTINGS", Accent = Theme.Colors.StrokeLight, Size = 70,
 		LayoutOrder = 4, Parent = leftCluster, OnClick = callbacks.OnSettings,
+	})
+
+	-- Rewards waiting to be collected.
+	local questBadge = UIKit.Panel({
+		Size = UDim2.fromOffset(24, 24),
+		Position = UDim2.fromOffset(-2, -2),
+		Color = Theme.Colors.Success,
+		Transparency = 0,
+		Corner = Theme.CornerPill,
+		StrokeColor = Theme.Colors.Overlay,
+		Parent = quests,
+	})
+	questBadge.ZIndex = 5
+	questBadge.Visible = false
+	local questCount = UIKit.Label({
+		Size = UDim2.fromScale(1, 1),
+		Font = Theme.Fonts.Heading,
+		TextSize = 14,
+		Color = Theme.Colors.Overlay,
+		AlignX = Enum.TextXAlignment.Center,
+		Parent = questBadge,
 	})
 
 	-- Top-right logo
@@ -79,6 +100,11 @@ function TopBar.New(parent, callbacks)
 		-- Credits are shown by the bottom-left CurrencyBar; Ore and
 		-- Factory Level currently have no on-screen readout.
 		return StateStore.GetTraitTotals()
+	end
+
+	function bar:SetQuestsReady(count)
+		questBadge.Visible = count > 0
+		questCount.Text = tostring(count)
 	end
 
 	function bar:SetCompact(isMobile)

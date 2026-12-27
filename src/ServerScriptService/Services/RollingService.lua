@@ -5,6 +5,7 @@ local RollingService = {}
 local PlayerDataService
 local pending = {}
 local lastRollAt = {}
+local forced = {} -- [player] = results for the next pull, see AdminService
 local rng = Random.new()
 
 function RollingService.Init(dataService)
@@ -82,6 +83,19 @@ local function chooseTraitCount(luck)
 	return 3
 end
 
+local function makeSpecial(special)
+	return {
+		Name = special.Id,
+		DisplayName = special.Name,
+		Value = 1,
+		Text = special.Text,
+		Class = special.Class,
+		PriceFactor = Config.SpecialClasses[special.Class].PriceFactor,
+		Assignment = "Global",
+		IsUnique = true,
+	}
+end
+
 -- A special trait and the exact chance of getting it, or nil.
 local function rollSpecialTrait(luck)
 	local rule = Config.TraitRolls.Special
@@ -93,16 +107,7 @@ local function rollSpecialTrait(luck)
 	local special, share = weightedChoice(Config.SpecialTraits, function(entry)
 		return Config.SpecialClasses[entry.Class].Weight * (entry.Class == "Godlike" and ratio ^ 2 or 1)
 	end)
-	return {
-		Name = special.Id,
-		DisplayName = special.Name,
-		Value = 1,
-		Text = special.Text,
-		Class = special.Class,
-		PriceFactor = Config.SpecialClasses[special.Class].PriceFactor,
-		Assignment = "Global",
-		IsUnique = true,
-	}, chance * share
+	return makeSpecial(special), chance * share
 end
 
 local function formatTraitValue(traitId, value)
@@ -134,6 +139,11 @@ local function makeTrait(traitId, class, mutation)
 		Assignment = definition.Assignment,
 		IsUnique = false,
 	}
+end
+
+-- A trait of a chosen class, with the strength this mutation gives it.
+function RollingService.BuildTrait(traitId, classIndex, mutationName)
+	return makeTrait(traitId, Config.TraitClasses[classIndex], Config.GetMutation(mutationName))
 end
 
 local function preferredAssignment(traits)
@@ -219,6 +229,42 @@ local function tutorialResult(platformNumber)
 	}
 end
 
+-- odds: "1 in N" for this stone, mutation and special trait, at the luck it was
+-- rolled with. Normal traits are not counted.
+local function makeResult(base, mutation, traits, odds)
+	local displayName = mutation.Name == "None" and base.Name or string.format("%s %s", mutation.Name, base.Name)
+	return {
+		Id = base.Id,
+		Name = base.Name,
+		DisplayName = displayName,
+		Rarity = base.Rarity,
+		Mutation = mutation.Name,
+		MutationEffectFactor = mutation.EffectFactor,
+		Traits = traits,
+		BasePrice = base.BasePrice,
+		Price = calculatePrice(base.BasePrice, mutation, traits),
+		PreferredAssignment = preferredAssignment(traits),
+		Odds = odds,
+		IsTutorial = false,
+	}
+end
+
+-- A chosen stone, for tests. traitIds: up to three, normal ones at their best.
+function RollingService.Build(stoneId, mutationName, traitIds)
+	local base, mutation = Config.GetStone(stoneId), Config.GetMutation(mutationName)
+	local traits = {}
+	for index = 1, math.min(3, #traitIds) do
+		local special = Config.GetSpecialTrait(traitIds[index])
+		table.insert(traits, special and makeSpecial(special) or makeTrait(traitIds[index], Config.TraitClasses[#Config.TraitClasses], mutation))
+	end
+	return makeResult(base, mutation, traits, 1e4 / (base.Chance * mutation.Weight))
+end
+
+-- The next pull shows these results, one on each platform.
+function RollingService.ForceNext(player, results)
+	forced[player] = results
+end
+
 local function randomResult(player, platformNumber)
 	local luck = PlayerDataService.GetPlayerLuck(player)
 	local platform = Config.GetPlatform(platformNumber) or Config.Platforms[1]
@@ -237,24 +283,9 @@ local function randomResult(player, platformNumber)
 		local class = chooseTraitClass(luck)
 		table.insert(traits, makeTrait(traitId, class, mutation))
 	end
-	local displayName = mutation.Name == "None" and base.Name or string.format("%s %s", mutation.Name, base.Name)
-	return {
-		Id = base.Id,
-		Name = base.Name,
-		DisplayName = displayName,
-		Rarity = base.Rarity,
-		Mutation = mutation.Name,
-		MutationEffectFactor = mutation.EffectFactor,
-		Traits = traits,
-		BasePrice = base.BasePrice,
-		Price = calculatePrice(base.BasePrice, mutation, traits),
-		PreferredAssignment = preferredAssignment(traits),
-		PlatformNumber = platformNumber,
-		-- "1 in N" for this stone, mutation and special trait, at the luck it was
-		-- rolled with. Normal traits are not counted.
-		Odds = 1 / math.max(stoneChance * mutationChance * (specialChance or 1), 1e-15),
-		IsTutorial = false,
-	}
+	local result = makeResult(base, mutation, traits, 1 / math.max(stoneChance * mutationChance * (specialChance or 1), 1e-15))
+	result.PlatformNumber = platformNumber
+	return result
 end
 
 function RollingService.RollAll(player)
@@ -270,11 +301,16 @@ function RollingService.RollAll(player)
 	lastRollAt[player] = now
 	pending[player] = {}
 
+	local chosen = forced[player] or {}
+	forced[player] = nil
 	local results = {}
 	local platformCount = math.clamp(profile.PlatformCount or 1, 1, Config.MaxRollPlatforms)
 	for platformNumber = 1, platformCount do
 		local result
-		if platformNumber == 1 and not profile.StarterStonePurchased then
+		if chosen[platformNumber] then
+			result = chosen[platformNumber]
+			result.PlatformNumber = platformNumber
+		elseif platformNumber == 1 and not profile.StarterStonePurchased then
 			result = tutorialResult(platformNumber)
 		else
 			result = randomResult(player, platformNumber)
@@ -288,6 +324,7 @@ function RollingService.RollAll(player)
 	if not profile.StarterStonePurchased then
 		PlayerDataService.SetTutorialStage(player, 3)
 	end
+	PlayerDataService.Event(player, "Roll", 1)
 	return {
 		Ok = true,
 		Result = results[1],
@@ -331,6 +368,7 @@ function RollingService.Purchase(player, platformNumber)
 	if result.IsTutorial then
 		PlayerDataService.MarkStarterPurchased(player)
 	end
+	PlayerDataService.Event(player, "Buy", 1, purchased)
 	return {
 		Ok = true,
 		Stone = purchased,
@@ -361,6 +399,7 @@ end
 function RollingService.Clear(player)
 	pending[player] = nil
 	lastRollAt[player] = nil
+	forced[player] = nil
 end
 
 return RollingService
