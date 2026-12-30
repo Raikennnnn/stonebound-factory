@@ -428,6 +428,7 @@ local function registerLot(lot)
 				setVisualCFrame(stone, CFrame.new(center))
 				stone:SetAttribute("Center", center)
 				stone:SetAttribute("Rarity", result.Rarity)
+				stone:SetAttribute("StoneId", result.Id)
 				local stoneRoot = visualRootPart(stone)
 				if not stoneRoot then
 					stone:Destroy()
@@ -510,7 +511,8 @@ local function registerLot(lot)
 				local buy = Instance.new("ProximityPrompt")
 				buy.Name = "BuyStonePrompt"
 				buy.ActionText = "Buy Stone"
-				buy.ObjectText = string.format("%s Credits", commaNumber(result.Price))
+				local reason = Config.PriceReason(result.Mutation, result.Traits)
+				buy.ObjectText = commaNumber(result.Price) .. " Credits" .. (reason and " (" .. reason .. ")" or "")
 				buy.HoldDuration = 0.45
 				buy.MaxActivationDistance = 12
 				buy.RequiresLineOfSight = false

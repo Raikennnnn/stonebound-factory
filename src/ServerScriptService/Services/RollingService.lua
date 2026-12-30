@@ -91,7 +91,6 @@ local function makeSpecial(special)
 		Value = 1,
 		Text = special.Text,
 		Class = special.Class,
-		PriceFactor = Config.SpecialClasses[special.Class].PriceFactor,
 		Assignment = "Global",
 		IsUnique = true,
 	}
@@ -136,7 +135,6 @@ local function makeTrait(traitId, class, mutation)
 		Value = value,
 		Text = string.format("%s • %s", class.Name, formatTraitValue(traitId, value)),
 		Class = class.Name,
-		PriceFactor = class.PriceFactor,
 		Assignment = definition.Assignment,
 		IsUnique = false,
 	}
@@ -158,49 +156,6 @@ local function preferredAssignment(traits)
 	return "Global"
 end
 
-local function roundClean(value)
-	local step
-	if value <= 1000 then
-		step = 50
-	elseif value <= 10000 then
-		step = 100
-	elseif value <= 100000 then
-		step = 500
-	elseif value <= 1000000 then
-		step = 5000
-	elseif value <= 100000000 then
-		step = 50000
-	elseif value <= 10000000000 then
-		step = 1000000
-	else
-		local magnitude = 10 ^ math.max(1, math.floor(math.log10(value)) - 3)
-		step = magnitude
-	end
-	return math.ceil(value / step) * step
-end
-
-local function calculatePrice(basePrice, mutation, traits)
-	local enhancement = 1 + ((mutation.PriceFactor or 1) - 1)
-	local hasUnique = false
-	for _, trait in ipairs(traits) do
-		enhancement += (trait.PriceFactor or 1) - 1
-		hasUnique = hasUnique or trait.IsUnique == true
-	end
-	local raw = basePrice * enhancement
-	if mutation.Name ~= "None" and #traits > 0 then
-		raw *= 1.10
-	end
-	if #traits >= 3 then
-		raw *= 1.35
-	elseif #traits == 2 then
-		raw *= 1.15
-	end
-	if hasUnique then
-		raw *= 1.25
-	end
-	return roundClean(raw)
-end
-
 local function tutorialResult(platformNumber)
 	local mutation = Config.Mutations[1]
 	local class = Config.TraitClasses[1]
@@ -210,7 +165,6 @@ local function tutorialResult(platformNumber)
 		Value = 5,
 		Text = "Basic • +5% Gold Chance",
 		Class = "Basic",
-		PriceFactor = 1.5,
 		Assignment = "Extractor",
 		IsUnique = false,
 	}
@@ -241,7 +195,7 @@ local function makeResult(base, mutation, traits)
 		MutationEffectFactor = mutation.EffectFactor,
 		Traits = traits,
 		BasePrice = base.BasePrice,
-		Price = calculatePrice(base.BasePrice, mutation, traits),
+		Price = Config.GetOrePrice(base.Id, mutation.Name, traits),
 		PreferredAssignment = preferredAssignment(traits),
 		Odds = Config.GetRollOdds(base.Id, mutation.Name, traits),
 		IsTutorial = false,

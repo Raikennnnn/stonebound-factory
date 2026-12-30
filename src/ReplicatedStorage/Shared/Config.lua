@@ -148,6 +148,8 @@ Config.Traits = {
 	MutationChance = { Name = "Gold Mutation Chance", Assignment = "Extractor", Suffix = "% Gold Chance", Values = { 5, 8, 12, 18 } },
 	TraitCopyChance = { Name = "Trait-Copy Chance", Assignment = "Global", Suffix = "% Copy Chance", Values = { 3, 5, 8, 12 } },
 }
+-- PriceFactor: what one trait of this kind makes of the price. Several add up,
+-- and a mutation then multiplies the result (GetPriceFactors).
 Config.TraitClasses = {
 	{ Name = "Basic", Weight = 45, PriceFactor = 1.5 },
 	{ Name = "Standard", Weight = 27, PriceFactor = 2 },
@@ -442,6 +444,60 @@ function Config.GetRollOdds(id, mutationName, traits)
 		return a > b
 	end)
 	return 1 / (chance * normalTraitChance(ranks, room))
+end
+
+-- How much the traits and the mutation multiply an ore's price: two numbers.
+-- Every trait adds by its kind; having two or three, or a special one, adds more.
+function Config.GetPriceFactors(mutationName, traits)
+	local factor, count, special = 1, 0, false
+	for _, trait in ipairs(traits or {}) do
+		local named = specialById[trait.Name]
+		local class = named and Config.SpecialClasses[named.Class] or Config.TraitClasses[Config.GetTraitClass(trait) or 1]
+		factor += class.PriceFactor - 1
+		count += 1
+		special = special or named ~= nil
+	end
+	factor *= (count >= 3 and 1.35 or count == 2 and 1.15 or 1) * (special and 1.25 or 1)
+	return factor, Config.GetMutation(mutationName).PriceFactor
+end
+
+local function roundClean(value)
+	local step
+	if value <= 1000 then
+		step = 50
+	elseif value <= 10000 then
+		step = 100
+	elseif value <= 100000 then
+		step = 500
+	elseif value <= 1000000 then
+		step = 5000
+	elseif value <= 100000000 then
+		step = 50000
+	elseif value <= 10000000000 then
+		step = 1000000
+	else
+		local magnitude = 10 ^ math.max(1, math.floor(math.log10(value)) - 3)
+		step = magnitude
+	end
+	return math.ceil(value / step) * step
+end
+
+function Config.GetOrePrice(id, mutationName, traits)
+	local fromTraits, fromMutation = Config.GetPriceFactors(mutationName, traits)
+	return roundClean(stoneById[id].BasePrice * fromTraits * fromMutation)
+end
+
+-- "x3 traits, x4 Gold": why the price is higher, nil when it is not.
+function Config.PriceReason(mutationName, traits)
+	local fromTraits, fromMutation = Config.GetPriceFactors(mutationName, traits)
+	local reasons = {}
+	if fromTraits > 1 then
+		table.insert(reasons, Config.PowerText(fromTraits) .. (#traits == 1 and " trait" or " traits"))
+	end
+	if fromMutation > 1 then
+		table.insert(reasons, Config.PowerText(fromMutation) .. " " .. mutationName)
+	end
+	return #reasons > 0 and table.concat(reasons, ", ") or nil
 end
 
 -- "Good + Basic traits": the kinds of the normal traits, nil without any.

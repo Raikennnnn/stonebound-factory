@@ -233,7 +233,8 @@ local function playReveal(result, tier, token)
 	local odds = text(150, 48, result.Odds and "1 in 1" or "STARTER STONE", color)
 	text(204, 28, result.DisplayName or result.Name, Theme.Colors.Text)
 	text(238, 18, rarityLine(result) .. "  •  " .. Format.Power(result), Theme.RarityColor(result.Rarity))
-	text(264, 18, string.format("Buy it at the platform for %s Credits", Format.Price(result.Price)), Theme.Colors.SubText)
+	local reason = Config.PriceReason(result.Mutation, result.Traits)
+	text(264, 18, string.format("Buy it at the platform for %s Credits", Format.Price(result.Price)) .. (reason and "  •  " .. reason or ""), Theme.Colors.SubText)
 
 	local special = Format.SpecialTrait(result.Traits)
 	if special then

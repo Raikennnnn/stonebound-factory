@@ -13,7 +13,6 @@ local function copyTraits(traits)
 			Value = trait.Value,
 			Text = trait.Text,
 			Class = trait.Class,
-			PriceFactor = trait.PriceFactor,
 			Assignment = trait.Assignment,
 			IsUnique = trait.IsUnique == true,
 		})
@@ -203,6 +202,7 @@ function PlayerDataService.Import(player, data)
 				if stone.Odds and (tonumber(data.Version) or 1) < 3 then
 					stone.Odds = Config.GetRollOdds(stone.Id, stone.Mutation, stone.Traits)
 				end
+				stone.Price = Config.GetOrePrice(stone.Id, stone.Mutation, stone.Traits)
 				table.insert(profile.Inventory, stone)
 				owned[stone.Uid] = true
 			else

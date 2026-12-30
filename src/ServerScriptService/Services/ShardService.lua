@@ -100,6 +100,7 @@ function ShardService.Improve(player, uid, index)
 		result = RollingService.BuildTrait(free[random:NextInteger(1, #free)], 1, stone.Mutation)
 		table.insert(stone.Traits, result)
 	end
+	stone.Price = Config.GetOrePrice(stone.Id, stone.Mutation, stone.Traits)
 	return { Ok = true, Message = string.format("%s: %s", result.DisplayName, result.Text) }
 end
 

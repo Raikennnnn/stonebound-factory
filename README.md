@@ -23,7 +23,7 @@ A steampunk factory game for Roblox built around rolling for rare ores. Pull the
 - **A fixed power for every ore**, from x1.25 stone value (Cobble Stone) to x150,000 (Stonebound Prime). Some elements combine: fire and ice make Steamstorm Stones, which are worth more. Every stone keeps the ores that made it, with its own name, color and surface.
 - **Machines that take on their ores.** Each of the 66 changes the material, shape and aura of its part of the machine.
 - **Traits that ignore rarity.** A Common can have a great trait and a top-tier stone can have none. Luck raises the chance. There are 12 special traits, such as Midas Touch (x3 Value) and Motherlode (x5 Stones).
-- **Seven mutations** that raise an ore's price and its traits.
+- **Seven mutations** that strengthen an ore's traits. Each kind of trait raises the price, and the mutation multiplies it.
 - **Reasons to come back:** saved progress, night shift earnings, daily tasks, customer orders, and Shards from crushed ores to improve traits.
 - **A factory you can watch working**, with moving belts, gears and buckets, stacking bins, and a crate your character holds with both hands.
 - **A steampunk plaza at night** with moving belts, a clock arch, a stone gallery, a market stand, and three shops that will open later. Lights, smoke and shadows follow the graphics quality.
