@@ -41,7 +41,8 @@ local function drawModel(viewport, stone)
 	local center, size = model:GetBoundingBox()
 	local camera = Instance.new("Camera")
 	camera.FieldOfView = 30
-	local distance = size.Magnitude / 2 / math.tan(math.rad(15))
+	-- As close as fits every ore, also while it turns.
+	local distance = math.max(size.X, size.Y, size.Z) * 2.45
 	local direction = Vector3.new(0.7, 0.55, 1).Unit
 	camera.CFrame = CFrame.lookAt(center.Position + direction * distance, center.Position)
 	camera.Parent = viewport
@@ -49,7 +50,7 @@ local function drawModel(viewport, stone)
 	return model
 end
 
--- Drawing a stone copies up to a hundred pieces. A window full of them is
+-- Drawing a stone copies its model. A window full of them is
 -- drawn over several frames, a few milliseconds each, so nothing freezes.
 local BUDGET = 0.004
 local waiting, first = {}, 1

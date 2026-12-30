@@ -20,7 +20,7 @@ local backups = {} -- [player] = progress before the first command
 
 local SUFFIXES = { k = 1e3, m = 1e6, b = 1e9, t = 1e12, qa = 1e15 }
 local MAX_CREDITS = 9e18
-local PLACES = {
+local PLACES = { -- measured like the places in the building scripts, see MapPlace
 	spawn = Vector3.new(-535, 30, -98), gallery = Vector3.new(-436, 29, -122), hall = Vector3.new(-612, 29, -98),
 	potion = Vector3.new(-903, 29, -40), exchange = Vector3.new(-903, 29, -157), eggs = Vector3.new(-192, 29, -98),
 	forge = Vector3.new(-696, 29, -122),
@@ -319,6 +319,7 @@ local COMMANDS = {
 		local lot = services.LotService.Get(player)
 		local home = lot and lot.Model:FindFirstChild("FactorySpawn")
 		local place = plain(text) == "home" and home and home.Position + Vector3.new(0, 4, 0) or PLACES[plain(text)]
+			and PLACES[plain(text)] + require(script.Parent.MapPlace).Shift
 		if not place or not player.Character then
 			return false, "Where to? home, spawn, gallery, hall, potion, exchange, eggs or forge"
 		end

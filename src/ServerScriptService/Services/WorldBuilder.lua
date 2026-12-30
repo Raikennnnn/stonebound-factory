@@ -8,6 +8,7 @@ local LotSpace = require(ReplicatedStorage.Shared.LotSpace)
 local SellBooth = require(script.Parent.SellBooth)
 local RollStation = require(script.Parent.RollStation)
 local Finish = require(script.Parent.Finish)
+local MachineModels = require(script.Parent.MachineModels)
 local WorldBuilder = {}
 
 local EXTRACTOR_SCALE = 3
@@ -465,37 +466,6 @@ local function slimLamps(plot)
 	end
 end
 
--- The brass ring around the drill hole was imported standing upright, half
--- buried in the floor. Hide it and lay a new one flat.
-local function layShaftCollar(plot)
-	local collar = plot:FindFirstChild("shaft_collar", true)
-	local trim = plot:FindFirstChild("shaft_collar_trim", true)
-	if not collar or not trim then return end
-	for _, ring in ipairs({
-		{ Source = collar, Radius = 3.75, Width = 1.2, Height = 0.6, Color = Color3.fromRGB(58, 64, 104) },
-		{ Source = trim, Radius = 4.5, Width = 0.45, Height = 0.4, Color = Color3.fromRGB(176, 126, 44) },
-	}) do
-		ring.Source.Transparency = 1
-		ring.Source.CanCollide = false
-		ring.Source.CanQuery = false
-		ring.Source.CanTouch = false
-		local segments = 24
-		for index = 1, segments do
-			local piece = Instance.new("Part")
-			piece.Name = "ShaftCollarPiece"
-			piece.Anchored = true
-			piece.Size = Vector3.new(2 * math.pi * (ring.Radius + ring.Width / 2) / segments, ring.Height, ring.Width)
-			piece.CFrame = CFrame.new(ring.Source.Position + Vector3.new(0, ring.Height / 2 - 0.05, 0))
-				* CFrame.Angles(0, index * 2 * math.pi / segments, 0) * CFrame.new(0, 0, ring.Radius)
-			piece.Color = ring.Color
-			piece.Material = Enum.Material.Metal
-			piece.TopSurface = Enum.SurfaceType.Smooth
-			piece.BottomSurface = Enum.SurfaceType.Smooth
-			piece.Parent = plot
-		end
-	end
-end
-
 -- Turns a finished lot, with the poses and directions its pieces remember.
 local function turnLot(plot, center)
 	local turn = LotSpace.Turned(center)
@@ -548,8 +518,9 @@ function WorldBuilder.CreateLot(lotIndex, owner)
 		return empty
 	end
 
+	MachineModels.Install(template)
 	local plot = template:Clone()
-	-- MachineMotion poses the bones on each client. The model's own clips
+	-- MachineMotion moves the machines on each client. The model's own clips
 	-- (about 27,000 instances) are not used, so players need not download them.
 	for _, name in ipairs({ "Clips", "InitialPoses", "AnimSaves", "AnimationController" }) do
 		local unused = plot:FindFirstChild(name)
@@ -627,7 +598,7 @@ function WorldBuilder.CreateLot(lotIndex, owner)
 		deck.Parent = extractor
 	end
 
-	local extractorCore = find("auger_shaft") or find("shaft_lining") or find("house_floor")
+	local extractorCore = find("Section1")
 	if extractorCore and extractorCore:IsA("BasePart") then
 		local body = Instance.new("Part")
 		body.Name = "Body"
@@ -646,7 +617,7 @@ function WorldBuilder.CreateLot(lotIndex, owner)
 	end
 
 	-- Refinery: create a wrapper so MaterialService can set attributes.
-	local refineryGear = find("refinery_gear_main_blank") or find("refinery_gear_main_boss")
+	local refineryGear = find("Section5")
 	local refinery
 	if refineryGear then
 		refinery = Instance.new("Model")
@@ -720,12 +691,13 @@ function WorldBuilder.CreateLot(lotIndex, owner)
 	slimLamps(plot)
 	SellBooth.Build(plot)
 
-	-- Make every visible piece of the imported lot solid. Mesh collision
+	-- Make every visible piece of the imported lot solid; the machines bring
+	-- their own blocks (MachineModels). Mesh collision
 	-- fidelity is authored on the template as PreciseConvexDecomposition;
 	-- this runtime pass preserves exact model-sized collision on every clone.
 	local solidPartCount = 0
 	for _, descendant in ipairs(plot:GetDescendants()) do
-		if descendant:IsA("BasePart") and descendant ~= rigRoot and descendant.Transparency < 1 then
+		if descendant:IsA("BasePart") and descendant ~= rigRoot and descendant.Transparency < 1 and not descendant:GetAttribute("Machine") then
 			descendant.CanCollide = true
 			descendant.CanQuery = true
 			descendant.CanTouch = true
@@ -744,7 +716,6 @@ function WorldBuilder.CreateLot(lotIndex, owner)
 			Color3.fromRGB(100, 225, 255), Vector3.new(0, 6, 0), 320)
 	end
 
-	layShaftCollar(plot)
 	Finish.DropSmallShadows(plot)
 
 	if turnedAround then

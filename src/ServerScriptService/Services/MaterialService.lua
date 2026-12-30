@@ -527,10 +527,10 @@ local function buildInteractions(player, state, lot)
 		inspect.Position = Vector3.new(state.ExtractorInspectCFrame.X, 0.25, state.ExtractorInspectCFrame.Z)
 	end
 	-- In front of the machine, on the way to the bin, not behind it.
-	local house, bin = lot:FindFirstChild("house_roof", true), lot:FindFirstChild("bin_rim", true)
+	local house, bin = lot:FindFirstChild("Section2", true), lot:FindFirstChild("Section3", true)
 	if house and bin then
 		inspect.Size = Vector3.new(6, 0.35, 4)
-		local front = space:VectorToWorldSpace(Vector3.new(0, 0, -9))
+		local front = space:VectorToWorldSpace(Vector3.new(0, 0, -10))
 		inspect.Position = Vector3.new((house.Position.X + bin.Position.X) / 2, inspect.Position.Y, bin.Position.Z + front.Z)
 	end
 	inspect.Anchored = true
@@ -556,14 +556,14 @@ local function buildInteractions(player, state, lot)
 	state.ExtractorInspect = inspect
 
 	-- The Refinery has its own window and its own stones.
-	local bed = lot:FindFirstChild("engine_bed", true)
+	local bed = lot:FindFirstChild("Section6", true)
 	if bed and exFloor then
 		local floor = exFloor.Position.Y + exFloor.Size.Y / 2
 		local refineryInspect = inspect:Clone()
 		refineryInspect:ClearAllChildren()
 		refineryInspect.Name = "RefineryInspect"
 		refineryInspect.Size = Vector3.new(5, 0.35, 4)
-		local beside = space:VectorToWorldSpace(Vector3.new(-3, 0, -5.2))
+		local beside = space:VectorToWorldSpace(Vector3.new(1, 0, -5.4))
 		refineryInspect.Position = Vector3.new(bed.Position.X + beside.X, floor + 0.18, bed.Position.Z + beside.Z)
 		refineryInspect.Parent = lot
 		makeLabel(refineryInspect, "InspectLabel", "INSPECT REFINERY", Color3.fromRGB(255, 205, 90), Vector3.new(0, 2.5, 0))

@@ -17,6 +17,7 @@ local V = Vector3.new
 local CF = CFrame.new
 local rgb = Color3.fromRGB
 local FLOOR = 23.05
+local SHIFT = require(script.Parent.MapPlace).Shift
 local PATINA = rgb(62, 100, 96) -- old copper that turned green
 
 local Colors = Fixtures.Colors
@@ -84,7 +85,7 @@ end
 
 local function buildGallery(map)
 	local parent = model(map, "StoneGallery")
-	local home = CF(-436, FLOOR, -98.55)
+	local home = CF(-436, FLOOR, -98.55) + SHIFT
 	-- Three round steps, open on every side
 	Shapes.Disc(parent, "GalleryStep", 19.6, 0.55, home, "Block")
 	Shapes.Disc(parent, "GalleryStep", 18.5, 1.1, home, "Paver")
@@ -166,7 +167,7 @@ local function buildGallery(map)
 		end
 	end
 
-	Fixtures.StandingSign(parent, "STONE GALLERY", CF(-473.5, FLOOR, -123.8))
+	Fixtures.StandingSign(parent, "STONE GALLERY", CF(-473.5, FLOOR, -123.8) + SHIFT)
 end
 
 ---------------------------------------------------------------------------
@@ -263,7 +264,7 @@ end
 
 local function buildSpawn(map)
 	local parent = model(map, "SpawnCircle")
-	local home = CF(-555.05, FLOOR, -98.55)
+	local home = CF(-555.05, FLOOR, -98.55) + SHIFT
 	Shapes.Disc(parent, "SpawnStep", 38.4, 0.65, home, "Block")
 	-- The second step is one huge gear wheel.
 	tint(Shapes.FloorGear(parent, "SpawnGear", 36.8, 30, 0.65, 32, home * CF(0, 0.65, 0), "Brass"), rgb(112, 82, 46))
@@ -416,7 +417,7 @@ end
 
 local function buildHall(map)
 	local parent = model(map, "HallOfFame")
-	local home = CF(-637, FLOOR, -98.55) * angles(0, -90, 0)
+	local home = CF(-637, FLOOR, -98.55) * angles(0, -90, 0) + SHIFT
 	-- Everything stands on a circle around a point in front of the hall.
 	local bend = 34
 	local eye = home * CF(0, 0, -bend)
@@ -471,12 +472,12 @@ local OLD = {
 local function buildSigns(map)
 	local parent = model(map, "Signs")
 	for index, x in ipairs({ -414.2, -630.2, -846.2 }) do
-		Fixtures.StandingSign(parent, "FACTORY LOT " .. index, CF(x, FLOOR, 43.4))
+		Fixtures.StandingSign(parent, "FACTORY LOT " .. index, CF(x, FLOOR, 43.4) + SHIFT)
 	end
 	for index, x in ipairs({ -416.9, -632.9, -848.9 }) do
-		Fixtures.StandingSign(parent, "FACTORY LOT " .. index + 3, CF(x, FLOOR, -240.5) * angles(0, 180, 0))
+		Fixtures.StandingSign(parent, "FACTORY LOT " .. index + 3, CF(x, FLOOR, -240.5) * angles(0, 180, 0) + SHIFT)
 	end
-	Fixtures.StandingSign(parent, "EVENT FORGE", CF(-731.5, FLOOR, -127.8))
+	Fixtures.StandingSign(parent, "EVENT FORGE", CF(-731.5, FLOOR, -127.8) + SHIFT)
 end
 
 function Landmarks.Build(map)

@@ -48,7 +48,7 @@ local MACHINES = {
 		},
 		-- Portrait: a part of the machine, its middle from there, how far parts
 		-- may reach, and where the camera stands
-		View = { Part = "frame_deck", Middle = Vector3.new(-13, -5, 0), Reach = Vector3.new(21, 14, 12), Camera = Vector3.new(38, 16, -48) },
+		View = { Part = "Section2", Middle = Vector3.new(-1, 9.5, 2), Reach = Vector3.new(21, 14, 13), Camera = Vector3.new(-22, 15, -56) },
 	},
 	Refinery = {
 		Traits = { ProductionSpeed = true, Profit = true },
@@ -65,7 +65,7 @@ local MACHINES = {
 			{ "Up to", creditsText, "ValuePerMinute" },
 			{ "Ore power", Config.PowerText, "OrePower" },
 		},
-		View = { Part = "boiler_plinth", Middle = Vector3.new(3, 8, 0), Reach = Vector3.new(13, 13, 11), Camera = Vector3.new(-14, 8, -38) },
+		View = { Part = "Section5", Middle = Vector3.new(-1, 9, 0), Reach = Vector3.new(17, 14, 13), Camera = Vector3.new(-16, 13, -46) },
 	},
 }
 

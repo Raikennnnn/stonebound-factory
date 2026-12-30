@@ -169,6 +169,9 @@ RunService.RenderStepped:Connect(function(dt)
 		if mover.ToSize then
 			local step = math.min(3, math.floor(mover.Spent / mover.Total * 3) + 1)
 			if step ~= mover.SizeStep then
+				if not mover.SizeStep then
+					part:ClearAllChildren() -- small stones are only a body
+				end
 				mover.SizeStep = step
 				part.Size = mover.FromSize:Lerp(mover.ToSize, step / 3)
 			end
@@ -193,21 +196,42 @@ local function crateSlot(index)
 		* CFrame.Angles(index * 1.3, index * 2.1, index * 0.7)
 end
 
--- The two stone meshes, taken from the decorations in the lot's bins.
-local templates = {}
+-- Raw chunks and cut stones, three shapes each: a Body, an Accent (cracks or
+-- beads) and, on cut stones, a brass Setting. Each is one stud long.
+local shapes = ReplicatedStorage:WaitForChild("StoneShapes")
 
--- Two chips in the second ore's color. They hang on the stone by welds.
-local function addChips(part, color)
-	for index, spot in ipairs({ Vector3.new(0.34, 0.3, -0.2), Vector3.new(-0.3, 0.12, 0.34) }) do
-		local chip = newPart(part.Size * 0.32, color, Enum.Material.SmoothPlastic)
-		chip.Name = "Chip"
-		chip.Reflectance = 0.15
-		chip.Massless = true
-		chip.CFrame = part.CFrame * CFrame.new(part.Size * spot) * CFrame.Angles(index * 1.1, index * 2.3, 0.6)
-		local weld = Instance.new("WeldConstraint")
-		weld.Part0, weld.Part1 = part, chip
-		weld.Parent = chip
-		chip.Parent = part
+-- Stones made of the same ores share a shape. The better the ore, the richer
+-- the cut.
+local function shapeOf(stone, refined, tier)
+	if refined then
+		return shapes["Refined" .. (tier >= 8 and 3 or tier >= 4 and 2 or 1)]
+	end
+	local sum = 0
+	for index = 1, #stone do
+		sum += string.byte(stone, index)
+	end
+	return shapes["Raw" .. sum % 3 + 1]
+end
+
+-- The other pieces of the shape hang on the body by welds.
+local function addPieces(part, shape, size, accent)
+	for _, name in ipairs({ "Accent", "Setting" }) do
+		local source = shape:FindFirstChild(name)
+		if source then
+			local piece = source:Clone()
+			piece.Size *= size
+			piece.CFrame = part.CFrame * CFrame.new(shape.Body.CFrame:PointToObjectSpace(source.Position) * size)
+			if name == "Accent" then
+				piece.Color = accent
+			end
+			piece.CastShadow = false
+			piece.Massless = true
+			piece.Anchored = false
+			local weld = Instance.new("WeldConstraint")
+			weld.Part0, weld.Part1 = part, piece
+			weld.Parent = piece
+			piece.Parent = part
+		end
 	end
 end
 
@@ -252,31 +276,17 @@ end
 
 local originals, originalCount = {}, 0
 
-local function buildStone(stone, refined, size, chips)
-	local template = templates[refined and "Refined" or "Raw"]
-	local part
-	if template then
-		part = template:Clone()
-		part.CanCollide, part.CanQuery, part.CanTouch = false, false, false
-		part.Size *= size / math.max(part.Size.X, part.Size.Y, part.Size.Z)
-	else
-		part = newPart(Vector3.one * size, Config.MaterialStones.Basic.Color, Enum.Material.Slate)
-	end
+local function buildStone(stone, refined, size, pieces)
 	local recipe = StoneRecipe.Read(stone)
-	local color = recipe.Color or recipe.Material.Id ~= "Basic" and recipe.Material.Color
-	if color then
-		-- Same rock, without the mesh's own dark paint.
-		if part:IsA("MeshPart") then
-			part.TextureID = ""
-		end
-		part.Color = color
-		part.Material = recipe.Surface or recipe.Material.Material
-		part.Reflectance = recipe.Material.Id == "Star" and 0 or 0.06
-	else
-		part.Color = refined and Color3.fromRGB(214, 226, 240) or Color3.fromRGB(240, 236, 230)
-	end
-	if chips and recipe.Accent then
-		addChips(part, recipe.Accent)
+	local shape = shapeOf(stone, refined, recipe.Tier)
+	local part = shape.Body:Clone()
+	part.Size *= size
+	local basic = recipe.Material.Id == "Basic"
+	part.Color = recipe.Color or recipe.Material.Color
+	part.Material = refined and basic and Enum.Material.Glass or recipe.Surface or recipe.Material.Material
+	part.Reflectance = recipe.Material.Id == "Star" and 0 or refined and 0.12 or 0.04
+	if pieces then
+		addPieces(part, shape, size, recipe.Accent or part.Color:Lerp(Color3.new(1, 1, 1), 0.4))
 	end
 	part.Name = refined and "RefinedStone" or "RawStone"
 	part.CastShadow = size >= BIN_STONE
@@ -284,15 +294,15 @@ local function buildStone(stone, refined, size, chips)
 	return part
 end
 
--- size: only for the crate, whose small stones have no chips.
+-- size: only for the crate, whose small stones are only a body.
 local function stonePart(stone, refined, size)
-	local chips = not size and (Players.LocalPlayer:GetAttribute("Quality") or 3) > 1
-	local key = stone .. (refined and "r" or "") .. (size or "") .. (chips and "c" or "")
+	local pieces = not size and (Players.LocalPlayer:GetAttribute("Quality") or 3) > 1
+	local key = stone .. (refined and "r" or "") .. (size or "") .. (pieces and "p" or "")
 	if not originals[key] then
 		if originalCount > 150 then
 			originals, originalCount = {}, 0
 		end
-		originals[key] = buildStone(stone, refined, size or BIN_STONE, chips)
+		originals[key] = buildStone(stone, refined, size or BIN_STONE, pieces)
 		originalCount += 1
 	end
 	local part = originals[key]:Clone()
@@ -621,7 +631,7 @@ local function setupLot(lot)
 	for key, name in pairs({
 		BinChute = "bin_chute", BinLip = "bin_chute_lip", InBelt = "conv_deck", InDrop = "conveyor_in_drop_plate", RawBin = "ore_pickup_floor",
 		Funnel = "intake_funnel", Port = "output_port_mouth", OutLip = "output_chute_lip", OutBelt = "conveyor_out_belt", OutDrop = "conveyor_out_drop_plate",
-		RefinedBin = "refined_pickup_floor", RawLid = "ore_pickup_rim", RefinedLid = "refined_pickup_rim", Counter = "booth_counter", RawStone = "ore_pickup_raw_ore", RefinedStone = "refined_pickup_refined_stone",
+		RefinedBin = "refined_pickup_floor", RawLid = "ore_pickup_rim", RefinedLid = "refined_pickup_rim", Counter = "booth_counter",
 	}) do
 		parts[key] = find(name)
 		if not parts[key] then
@@ -631,14 +641,7 @@ local function setupLot(lot)
 	end
 
 	-- The bins come with fixed decoration stones; the real ones replace them.
-	for key, prefix in pairs({ Raw = "ore_pickup_raw_ore", Refined = "refined_pickup_refined_stone" }) do
-		if not templates[key] then
-			local template = parts[key == "Raw" and "RawStone" or "RefinedStone"]:Clone()
-			template:ClearAllChildren()
-			template.Anchored = true
-			template.Transparency = 0
-			templates[key] = template
-		end
+	for _, prefix in ipairs({ "ore_pickup_raw_ore", "refined_pickup_refined_stone" }) do
 		for _, child in ipairs(lot:GetDescendants()) do
 			if child:IsA("BasePart") and string.sub(child.Name, 1, #prefix) == prefix then
 				child.Transparency = 1

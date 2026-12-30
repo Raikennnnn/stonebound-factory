@@ -5,7 +5,12 @@
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
-local CENTER = Vector3.new(-555, 185, -99)
+-- The server writes the middle of the plaza belts on the map.
+local map = workspace:WaitForChild("StoneboundMap")
+while not map:GetAttribute("BeltCenter") do
+	map:GetAttributeChangedSignal("BeltCenter"):Wait()
+end
+local CENTER = map:GetAttribute("BeltCenter") * Vector3.new(1, 0, 1) + Vector3.new(0, 185, 0)
 local RADIUS = Vector2.new(430, 300)
 local LAP_SECONDS = 260
 local PROPELLER = 7

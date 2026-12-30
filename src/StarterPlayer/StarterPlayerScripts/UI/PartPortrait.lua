@@ -10,34 +10,55 @@ local UpgradeBoard = require(script.Parent:WaitForChild("UpgradeBoard"))
 local PartPortrait = {}
 
 -- Which pieces make up each part, and from where to look at them.
+--   Section: that section of the machine, with what its upgrades have added.
+--   Patterns: pieces of the lot with such names.
 local PIECES = {
-	Drill = { Patterns = { "^auger_flight", "^auger_shaft", "^auger_cutter", "^auger_tip", "^auger_crown", "^crown_gear" }, From = Vector3.new(0.7, 0.25, -1) },
-	Elevator = { Patterns = { "^bin_body", "^bin_rim", "^bin_strap", "^bin_chute", "^bin_gate", "^handwheel" }, From = Vector3.new(-0.8, 0.45, -1) },
-	Scanner = { Patterns = { "^crystal_", "^drive_shard" }, From = Vector3.new(0.5, 0.35, -1) },
-	Press = { Patterns = { "^crusher_" }, From = Vector3.new(0.7, 0.4, -1) },
-	Boiler = { Patterns = { "^boiler_", "^dome_", "^chimney", "^firebox", "^safety_valve" }, From = Vector3.new(0.6, 0.4, -1) },
+	Drill = { Section = 1, From = Vector3.new(-0.4, 0.3, -1) },
+	Elevator = { Section = 3, From = Vector3.new(-0.5, 0.4, -1) },
+	Scanner = { Section = 2, From = Vector3.new(-0.5, 0.35, -1) },
+	Press = { Section = 4, From = Vector3.new(0.7, 0.4, -1) },
+	Boiler = { Section = 5, From = Vector3.new(0.5, 0.35, -1) },
 	Bins = { Patterns = { "^ore_pickup_corner", "^ore_pickup_wall", "^ore_pickup_floor" }, From = Vector3.new(0.7, 0.8, -1) },
 }
+
+local function belongs(object, design)
+	-- Buckets and slats are spread along their belts, too small to matter here.
+	if design.Section then
+		return object:GetAttribute("Section") == design.Section and not object:GetAttribute("Count")
+	end
+	for _, pattern in ipairs(design.Patterns) do
+		if string.find(object.Name, pattern) then
+			return true
+		end
+	end
+	return false
+end
 
 local ownLot
 task.spawn(function()
 	ownLot = UpgradeBoard.FindOwnLot()
 end)
 
-local function draw(viewport, partId)
+local function draw(viewport, partId, level)
 	local design = PIECES[partId]
 	local model = Instance.new("Model")
+	local function add(object, frame)
+		local copy = object:Clone()
+		copy:ClearAllChildren()
+		copy.CFrame = frame
+		copy.Anchored = true
+		copy.Transparency = 0
+		copy.Parent = model
+	end
 	for _, object in ipairs(ownLot:GetChildren()) do
-		if object:IsA("MeshPart") then
-			for _, pattern in ipairs(design.Patterns) do
-				if string.find(object.Name, pattern) then
-					local copy = object:Clone()
-					copy:ClearAllChildren()
-					copy.Anchored = true
-					copy.Transparency = 0
-					copy.Parent = model
-					break
-				end
+		if object:IsA("MeshPart") and belongs(object, design) then
+			add(object, object.CFrame)
+		end
+	end
+	if design.Section then
+		for _, piece in ipairs(ReplicatedStorage.MachineKits:GetChildren()) do
+			if piece:GetAttribute("Kit") == partId and level >= (piece:GetAttribute("From") or 1) and level <= (piece:GetAttribute("Until") or math.huge) then
+				add(piece, ownLot:GetPivot() * piece.CFrame)
 			end
 		end
 	end
@@ -71,13 +92,13 @@ function PartPortrait.New(parent, partId, size)
 	local shown
 	local portrait = {}
 	function portrait:Refresh(level)
-		-- Metal changes at levels 1, 4, 7 and 10.
-		local tier = level >= Config.MaxPartLevel and 4 or math.ceil(level / 3)
+		-- Machines change at every level, the bins at 1, 4, 7 and 10.
+		local tier = PIECES[partId].Section and level or level >= Config.MaxPartLevel and 4 or math.ceil(level / 3)
 		if not ownLot or tier == shown then
 			return
 		end
 		viewport:ClearAllChildren()
-		if draw(viewport, partId) then
+		if draw(viewport, partId, level) then
 			shown = tier
 		end
 	end

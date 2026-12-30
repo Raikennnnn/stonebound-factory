@@ -6,7 +6,12 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
-local CENTER = Vector3.new(-555, 0, -99)
+-- The server writes the middle of the plaza belts on the map.
+local map = workspace:WaitForChild("StoneboundMap")
+while not map:GetAttribute("BeltCenter") do
+	map:GetAttributeChangedSignal("BeltCenter"):Wait()
+end
+local CENTER = map:GetAttribute("BeltCenter") * Vector3.new(1, 0, 1)
 local DISTANCE = 1700
 local COUNTS = { 90, 220, 420 } -- by graphics quality
 local TWINKLES_A_FRAME = 6

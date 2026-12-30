@@ -44,77 +44,66 @@ local MATERIALS = {
 	Ice = M.Ice, Storm = M.CorrodedMetal, Nature = M.Wood, Rune = M.Slate, Star = M.Foil, Void = M.Basalt, Holy = M.Marble,
 }
 
--- The sections. Every position is measured from the middle of the anchor part;
--- -Z is the side players look at.
---   Body, Trim: name patterns of the parts that change (within Reach studs)
+-- The sections, in the order of the marks "Section1" to "Section6" that lie on
+-- the floor under them. Every position is in studs from that mark; -Z is the
+-- side players look at. Which pieces change color, the machine models say
+-- themselves (attributes Section and Role).
 --   Socket: where the stone sits
 --   Tops, Sides, Feet: where things grow. Hang: ends of the edge icicles hang from
 local SECTIONS = {
-	{ -- Extractor 1: the drill tower
-		Anchor = "frame_deck", Reach = 8, Scale = 1, Middle = V(0, -5, 0), Box = V(12, 16, 12),
-		Body = { "^frame_leg%d*$", "^frame_brace", "^frame_cross", "^frame_deck%d*$" },
-		Trim = { "^frame_deck_", "^frame_foot", "^frame_leg_collar" },
-		Socket = V(0, -7, -5.4),
-		Tops = { V(-5.3, 0.7, -5.2), V(5.3, 0.7, -5.2), V(5.3, 0.7, 4.6) },
-		Sides = { V(5.1, -5, -4.6), V(-5.1, -9.5, -4.8) },
-		Feet = { V(5.4, -14.8, -6), V(-5.2, -14.8, -6.2) },
-		Hang = { V(-5.4, -0.7, -5.5), V(5.4, -0.7, -5.5) },
+	{ -- Extractor 1: the drill, with the stone in its window
+		Scale = 0.9, Middle = V(0, 11, 0), Box = V(11, 18, 11),
+		Socket = V(0, 13.3, -4.7),
+		Tops = { V(-3.2, 13.6, -3), V(3.2, 13.6, -3), V(3.2, 13.6, 3) },
+		Sides = { V(4, 7.5, -4), V(-4.3, 4.5, -4.2) },
+		Feet = { V(5, 0.6, -5.2), V(-5, 0.6, -5.2) },
+		Hang = { V(-3.4, 6.1, -5.2), V(3.4, 6.1, -5.2) },
 	},
-	{ -- Extractor 2: the gear house, with the stone in the flywheel's hub
-		Anchor = "house_roof", Reach = 7, Scale = 0.95, Middle = V(0, -7, 0), Box = V(12, 14, 11),
-		Body = { "^house_side", "^house_back", "^house_post", "^house_roof", "^house_floor" },
-		Trim = { "^house_corner", "^house_foot", "^house_lintel", "^flywheel_rim", "^flywheel_spoke", "^flywheel_hub" },
-		Socket = V(-0.9, -7.2, -4.6),
-		Tops = { V(-4.9, 0.3, -4.2), V(4.9, 0.3, -4.2), V(4.9, 0.3, 4) },
-		Sides = { V(-5.5, -6, -4.6), V(5.5, -9, -4.6) },
-		Feet = { V(-4.4, -17.9, -5.2), V(4.4, -17.9, -5.2) },
-		Hang = { V(-5.4, -12.6, -4.6), V(5.4, -12.6, -4.6) },
+	{ -- Extractor 2: the gear house, with the stone in the hub of the big gear
+		Scale = 0.9, Middle = V(0, 11, 0), Box = V(12, 20, 10),
+		Socket = V(0.5, 10.4, -4),
+		Tops = { V(-4.2, 17.5, -3.4), V(4.2, 17.5, -3.4), V(4.2, 17.5, 3.4) },
+		Sides = { V(5, 8, -3.9), V(-5, 6.6, -3.9) },
+		Feet = { V(4.6, 0.6, -4.6), V(-4.6, 0.6, -4.6) },
+		Hang = { V(-5.2, 4.9, -4.6), V(5.2, 4.9, -4.6) },
 	},
-	{ -- Extractor 3: the sorting bin
-		Anchor = "bin_rim", Reach = 9, Scale = 0.9, Middle = V(0, -8, 0), Box = V(11, 16, 11),
-		Body = { "^bin_body", "^bin_post%d*$", "^bin_brace", "^bin_chute%d*$", "^bin_chute_cheek" },
-		Trim = { "^bin_rim", "^bin_strap", "^bin_post_collar", "^bin_foot", "^bin_gate", "^bin_chute_lip" },
-		Socket = V(0, -8.1, -3.9),
-		Tops = { V(-5, 0.3, -4.9), V(5, 0.3, -4.9), V(-5, 0.3, 4.6) },
-		Sides = { V(4.2, -6.6, -3.8), V(-4.2, -11, -3.8) },
-		Feet = { V(4, -19.2, -4.6), V(-4, -19.2, -4.6) },
-		Hang = { V(-4.6, -0.7, -4.7), V(4.6, -0.7, -4.7) },
+	{ -- Extractor 3: the bin
+		Scale = 0.9, Middle = V(0, 11, 0), Box = V(10, 18, 10),
+		Socket = V(0, 15.2, -5.2),
+		Tops = { V(-3.3, 17.3, -3.3), V(3.3, 17.3, -3.3), V(3.3, 17.3, 3.3) },
+		Sides = { V(3.6, 10.5, -3.4), V(-3.8, 6, -3.7) },
+		Feet = { V(4.2, 0.6, -4.4), V(-4.2, 0.6, -4.4) },
+		Hang = { V(-3.2, 13, -3.7), V(3.2, 13, -3.7) },
 	},
-	{ -- Refinery 1: the crusher
-		Anchor = "crusher_cap", Reach = 8, Scale = 0.72, Middle = V(0, -4, 0), Box = V(6, 12, 7),
-		Body = { "^crusher_housing", "^crusher_corner", "^crusher_leg", "^crusher_chute", "^crusher_discharge", "^intake_post%d*$", "^intake_brace", "^intake_funnel" },
-		Trim = { "^crusher_cap", "^crusher_sill", "^crusher_foot", "^crusher_inlet", "^intake_rim", "^intake_strap", "^intake_foot", "^intake_post_collar", "^intake_throat" },
-		Socket = V(0.9, -5, -4.8),
-		Tops = { V(-2.4, 0.4, -2.7), V(2.4, 0.4, -2.7), V(2.4, 0.4, 2.7) },
-		Sides = { V(2.7, -2.6, -2.6), V(-2.6, -6.5, -2.8) },
-		Feet = { V(1.6, -11.1, -3.4), V(-1.8, -11.1, -3.2) },
-		Hang = { V(-2.4, -4.8, -3), V(2.4, -4.8, -3) },
+	{ -- Refinery 1: the crusher, with the stone in its window
+		Scale = 0.68, Middle = V(0, 8.5, 0), Box = V(6.5, 14, 7),
+		Socket = V(0, 7.9, -3.4),
+		Tops = { V(-2.5, 10.4, -2.5), V(2.5, 10.4, -2.5), V(2.5, 10.4, 2.5) },
+		Sides = { V(2.6, 7, -2.6), V(-2.6, 8.8, -2.6) },
+		Feet = { V(2.5, 0.6, -2.9), V(-2.5, 0.6, -2.9) },
+		Hang = { V(-2.7, 5.2, -3), V(2.7, 5.2, -3) },
 	},
 	{ -- Refinery 2: the boiler
-		Anchor = "boiler_drum", Reach = 8, Scale = 0.85, Middle = V(0, 2, 0), Box = V(10, 14, 10),
-		Body = { "^boiler_drum", "^boiler_dome", "^boiler_plinth%d*$", "^chimney%d*$" },
-		Trim = { "^boiler_band", "^boiler_strap", "^boiler_plinth_", "^chimney_cap" },
-		Socket = V(0, 2.6, -4.9),
-		Tops = { V(-2.9, 6.6, -2.2), V(2.9, 6.6, -2.2), V(3.2, 6.4, 1.8) },
-		Sides = { V(-4.3, 1.6, -1.6), V(4.3, 2.6, -1.6) },
-		Feet = { V(-4.7, -3.6, -5), V(4.7, -3.6, -5) },
-		Hang = { V(-3, 2.7, -3.7), V(3, 2.7, -3.7) },
+		Scale = 0.85, Middle = V(0, 9.5, 0), Box = V(11, 18, 11),
+		Socket = V(0, 10, -6),
+		Tops = { V(-3.1, 11.3, -3), V(3.1, 11.3, -3), V(3.3, 11.3, 2.8) },
+		Sides = { V(4.4, 6, -3), V(-4.4, 5, -3) },
+		Feet = { V(4, 2.1, -4), V(-4, 2.1, -4) },
+		Hang = { V(-3, 6.2, -4.7), V(3, 6.2, -4.7) },
 	},
 	{ -- Refinery 3: the steam engine, with the stone in the flywheel's hub
-		Anchor = "flywheel_hub2", Reach = 13, Scale = 0.72, Middle = V(4, 0, 0), Box = V(14, 8, 6),
-		Body = { "^engine_bed%d*$", "^engine_bed_post", "^steam_cylinder", "^flywheel_tyre" },
-		Trim = { "^engine_bed_trim", "^flywheel_rim", "^flywheel_spoke", "^flywheel_hub", "^refinery_gear_" },
-		Socket = V(0, 0, -1.4),
-		Tops = { V(3.4, -1.6, -1.8), V(11.2, -1.6, -1.8), V(11.2, -1.6, 1.8) },
-		Sides = { V(-3.3, -1.4, -0.9), V(11.8, -2.6, -1.4) },
-		Feet = { V(-1.4, -5.3, -2.4), V(11.2, -5.3, -2.4) },
-		Hang = { V(2, -2.2, -2.3), V(11.4, -2.2, -2.3) },
+		Scale = 0.68, Middle = V(2.5, 5, 0), Box = V(12, 9, 7),
+		Socket = V(0, 4.73, -1.7),
+		Tops = { V(6, 6.1, 1), V(7, 1.8, -1.9), V(-3, 1.8, -1.7) },
+		Sides = { V(6.2, 3.6, -0.6), V(-3.2, 2.4, -1) },
+		Feet = { V(6.8, 0.4, -3), V(-2.6, 0.4, -3) },
+		Hang = { V(-2.6, 1.4, -2.9), V(7, 1.4, -2.9) },
 	},
 }
--- Middle of each machine for combined effects, from its first section's anchor.
+-- Middle of each machine for combined effects, from its first section's mark.
 local MACHINE_CENTERS = {
-	Extractor = { Offset = V(-13, -5, 0), Width = 40, Height = 20, Depth = 13, Scale = 1 },
-	Refinery = { Offset = V(-8, -2, -2), Width = 24, Height = 17, Depth = 12, Scale = 0.75 },
+	Extractor = { Offset = V(-12.5, 10, -1), Width = 38, Height = 20, Depth = 13, Scale = 1 },
+	Refinery = { Offset = V(-11, 8, -1), Width = 26, Height = 17, Depth = 12, Scale = 0.75 },
 }
 
 local folder = Instance.new("Folder")
@@ -716,7 +705,7 @@ function AURAS.Glyphs(group, middle, box, color, accent)
 end
 
 ---------------------------------------------------------------------------
--- Combinations: effect(group, center, info, first, second, sockets)
+-- Combinations: effect(group, center, info, first, second, sockets, used)
 
 local COMBOS = {}
 
@@ -733,9 +722,10 @@ function COMBOS.Eclipse(group, center, info, first, second)
 	group:Emitter(group:Zone(pivot.Position, V(1, 1, 1) * 5 * k), { Texture = SMOKE, Rate = 8, Lifetime = NumberRange.new(1.5, 2.6), Speed = NumberRange.new(0.5, 1.5), SpreadAngle = Vector2.new(180, 180), Size = NumberSequence.new(1.5, 3.4), Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.3, 0.65), NumberSequenceKeypoint.new(1, 1) }), Color = ColorSequence.new(first.Color) })
 end
 
-function COMBOS.Steam(group, center, info, first, second, sockets)
-	for index, socket in ipairs(sockets) do
-		local nozzle = group:Disc(0.9, 0.8, CF(socket + V(0, 2.6, 0.4)) * turn(-35, 0, 0), BRASS)
+function COMBOS.Steam(group, center, info, first, second, sockets, used)
+	for index in pairs(used) do
+		-- A nozzle on top of the ring around the stone
+		local nozzle = group:Disc(0.9, 0.8, CF(sockets[index] + V(0, 1.85 * info.Scale, 0.2)) * turn(-35, 0, 0), BRASS)
 		group:Emitter(nozzle, {
 			Texture = SMOKE, Rate = 22, Lifetime = NumberRange.new(0.8, 1.7), Speed = NumberRange.new(9, 15), Drag = 3, SpreadAngle = Vector2.new(9, 9), EmissionDirection = Enum.NormalId.Right,
 			Size = NumberSequence.new(0.7, 4), Transparency = NumberSequence.new(0.5, 1), Color = ColorSequence.new(Color3.fromRGB(232, 236, 242):Lerp(index % 2 == 0 and first.Accent or second.Accent, 0.22)), RotSpeed = NumberRange.new(-50, 50),
@@ -873,24 +863,12 @@ local function themeOf(id, mutation)
 	return theme
 end
 
-local function matches(name, patterns)
-	for _, pattern in ipairs(patterns) do
-		if string.find(name, pattern) then
-			return true
-		end
-	end
-	return false
-end
-
--- The parts of the original model that belong to a section.
-local function findPaint(lot, section, anchor)
+-- The pieces of the machine that belong to a section.
+local function findPaint(lot, slot)
 	local paint = {}
-	for _, part in ipairs(lot:GetDescendants()) do
-		if part:IsA("BasePart") and part.Transparency < 1 and math.abs(part.Position.X - anchor.Position.X) <= section.Reach then
-			local body = matches(part.Name, section.Body)
-			if body or matches(part.Name, section.Trim) then
-				table.insert(paint, { Part = part, Body = body })
-			end
+	for _, part in ipairs(lot:GetChildren()) do
+		if part:GetAttribute("Section") == slot and part:GetAttribute("Role") then
+			table.insert(paint, { Part = part, Body = part:GetAttribute("Role") == "Body" })
 		end
 	end
 	return paint
@@ -989,7 +967,7 @@ local function buildSection(space, section, anchorPosition, id, mutation)
 end
 
 local function buildCombo(lot, machine, stones)
-	local elements, present, sockets = {}, {}, {}
+	local elements, present, sockets, used = {}, {}, {}, {}
 	local first = Config.GetFirstSlot(machine)
 	for place = 0, Config.SlotsPerMachine - 1 do
 		local state = lot.Sections[first + place]
@@ -998,6 +976,7 @@ local function buildCombo(lot, machine, stones)
 		if entry then
 			table.insert(elements, StoneThemes.Get(entry.Id).Element)
 			table.insert(present, entry)
+			used[#sockets] = true
 		end
 	end
 	local combo = StoneThemes.FindCombo(elements)
@@ -1014,7 +993,7 @@ local function buildCombo(lot, machine, stones)
 	local info = MACHINE_CENTERS[machine]
 	local center = lot.Sections[first].Position + info.Offset
 	local group = newGroup(lot.Space, center, nil, info.Scale)
-	COMBOS[combo.Effect](group, center, info, themeFor(combo[1]), themeFor(combo[2]), sockets)
+	COMBOS[combo.Effect](group, center, info, themeFor(combo[1]), themeFor(combo[2]), sockets, used)
 	return group
 end
 
@@ -1073,15 +1052,18 @@ local function update(lot, quiet)
 end
 
 local function setup(object)
+	if not LotSpace.WaitForMachines(object) then
+		return
+	end
 	local space = LotSpace.Of(object)
 	local lot = { Object = object, Space = space, Sections = {}, Combos = {}, ComboKeys = {}, Center = object:GetPivot().Position }
 	for slot, section in ipairs(SECTIONS) do
-		local anchor = object:WaitForChild(section.Anchor, 40)
+		local anchor = object:WaitForChild("Section" .. slot, 40)
 		if not anchor then
-			warn("Machine looks need", section.Anchor, "in", object.Name)
+			warn("Machine looks need Section" .. slot, "in", object.Name)
 			return
 		end
-		lot.Sections[slot] = { Section = section, Position = space:PointToObjectSpace(anchor.Position), Paint = findPaint(object, section, anchor), Key = "" }
+		lot.Sections[slot] = { Section = section, Position = space:PointToObjectSpace(anchor.Position), Paint = findPaint(object, slot), Key = "" }
 	end
 	lots[object] = lot
 	update(lot, true)

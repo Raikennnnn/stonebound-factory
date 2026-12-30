@@ -81,7 +81,7 @@ end
 function Finish.Apply(container)
 	local count = 0
 	for _, part in ipairs(container:GetDescendants()) do
-		if part:IsA("MeshPart") then
+		if part:IsA("MeshPart") and not part:GetAttribute("Machine") then
 			local look = lookFor(part.Name)
 			if look then
 				Finish.Set(part, look)

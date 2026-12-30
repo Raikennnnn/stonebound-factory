@@ -18,4 +18,22 @@ function LotSpace.Of(lot)
 	return center and LotSpace.Turned(center) or CFrame.identity
 end
 
+-- For clients: waits until every piece of the machines has arrived. Returns
+-- false if the lot is removed before that.
+function LotSpace.WaitForMachines(lot)
+	while lot.Parent do
+		local wanted, count = lot:GetAttribute("MachinePieces"), 0
+		for _, piece in ipairs(lot:GetDescendants()) do
+			if piece:GetAttribute("Machine") then
+				count += 1
+			end
+		end
+		if wanted and count >= wanted then
+			return true
+		end
+		task.wait(0.25)
+	end
+	return false
+end
+
 return LotSpace

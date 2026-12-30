@@ -13,7 +13,9 @@ local Steampunk = {}
 local V = Vector3.new
 local CF = CFrame.new
 local FLOOR = 23.05
-local CENTER = V(-555.05, FLOOR, -98.55)
+local MapPlace = require(script.Parent.MapPlace)
+local SHIFT = MapPlace.Shift
+local CENTER = MapPlace.Middle + V(0, FLOOR, 0)
 local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
 
 local function angles(x, y, z)
@@ -305,14 +307,14 @@ local function furnish(map)
 		end
 	end
 	-- The shop terrace: an engine in the middle, seats beside the shops
-	buildEngine(map, V(-934, FLOOR, -98.55), 90)
+	buildEngine(map, V(-934, FLOOR, -98.55) + SHIFT, 90)
 	for _, side in ipairs({ -1, 1 }) do
-		planter(V(-908, FLOOR, -98.55 + side * 25), 4.6)
-		bench(V(-908, FLOOR, -98.55 + side * 15), 90)
-		planter(V(-908, FLOOR, -98.55 + side * 96), 5)
-		bench(V(-908, FLOOR, -98.55 + side * 106), 90)
-		buildStreetLamp(parent, V(-905, FLOOR, -98.55 + side * 32), 90)
-		buildStreetLamp(parent, V(-905, FLOOR, -98.55 + side * 116), 90)
+		planter(V(-908, FLOOR, -98.55 + side * 25) + SHIFT, 4.6)
+		bench(V(-908, FLOOR, -98.55 + side * 15) + SHIFT, 90)
+		planter(V(-908, FLOOR, -98.55 + side * 96) + SHIFT, 5)
+		bench(V(-908, FLOOR, -98.55 + side * 106) + SHIFT, 90)
+		buildStreetLamp(parent, V(-905, FLOOR, -98.55 + side * 32) + SHIFT, 90)
+		buildStreetLamp(parent, V(-905, FLOOR, -98.55 + side * 116) + SHIFT, 90)
 	end
 	for _, x in ipairs({ -1, 1 }) do
 		for _, z in ipairs({ -1, 1 }) do

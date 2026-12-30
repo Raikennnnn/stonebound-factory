@@ -10,10 +10,12 @@ local TrackBuilder = require(script.Parent.TrackBuilder)
 local Steampunk = require(script.Parent.Steampunk)
 local Landmarks = require(script.Parent.Landmarks)
 local Shops = require(script.Parent.Shops)
+local MapPlace = require(script.Parent.MapPlace)
 
 local MapStyle = {}
 
 local V = Vector3.new
+local SHIFT = MapPlace.Shift
 
 local function stemOf(name)
 	return (string.gsub(name, "%d+$", ""))
@@ -85,16 +87,16 @@ end
 local GROUND = 22.6
 local BUILDINGS = {
 	-- Stone Gallery and Event Forge, closer to the spawn than before
-	{ Patterns = { "^featured_stone" }, Around = V(-384, GROUND, -98.55), Factor = 0.45, Move = V(-52, 0, 0) },
-	{ Patterns = { "^spawn_path" }, Around = V(-555.05, GROUND, -98.55), Factor = 0.6 },
-	{ Patterns = { "^EventPlaza", "^event_" }, Around = V(-726, GROUND, -98.55), Factor = 0.45, Move = V(30, 0, 0) },
+	{ Patterns = { "^featured_stone" }, Around = V(-384, GROUND, -98.55) + SHIFT, Factor = 0.45, Move = V(-52, 0, 0) },
+	{ Patterns = { "^spawn_path" }, Around = V(-555.05, GROUND, -98.55) + SHIFT, Factor = 0.6 },
+	{ Patterns = { "^EventPlaza", "^event_" }, Around = V(-726, GROUND, -98.55) + SHIFT, Factor = 0.45, Move = V(30, 0, 0) },
 	-- The rail on the way to the eggs was higher than a player.
-	{ Patterns = { "^eggshop_causeway_rail" }, Around = V(-208, 23.3, -98.55), Factor = V(1, 0.58, 1) },
+	{ Patterns = { "^eggshop_causeway_rail" }, Around = V(-208, 23.3, -98.55) + SHIFT, Factor = V(1, 0.58, 1) },
 	-- Shops: they keep their front edge, facing the plaza
-	{ Patterns = { "^eggshop_platform_base" }, Around = V(-199, 23.4, -98.55), Factor = V(0.52, 1, 0.52) },
-	{ Patterns = { "^eggshop_[abdgpv]", "^eggshop_co", "^golden_egg", "^incubator_", "^pedestal_" }, Around = V(-192, GROUND, -98.55), Factor = 0.42, Skip = "platform_base" },
-	{ Patterns = { "^itemshop_", "^potion_", "^bubbling_", "^mutation_" }, Around = V(-914, GROUND, 9), Factor = 0.42, Move = V(0, 0, -62) },
-	{ Patterns = { "^exchange_", "^scale_", "^register_", "^bin_", "^icon_" }, Around = V(-914, GROUND, -180), Factor = 0.42, Move = V(0, 0, 36) },
+	{ Patterns = { "^eggshop_platform_base" }, Around = V(-199, 23.4, -98.55) + SHIFT, Factor = V(0.52, 1, 0.52) },
+	{ Patterns = { "^eggshop_[abdgpv]", "^eggshop_co", "^golden_egg", "^incubator_", "^pedestal_" }, Around = V(-192, GROUND, -98.55) + SHIFT, Factor = 0.42, Skip = "platform_base" },
+	{ Patterns = { "^itemshop_", "^potion_", "^bubbling_", "^mutation_" }, Around = V(-914, GROUND, 9) + SHIFT, Factor = 0.42, Move = V(0, 0, -62) },
+	{ Patterns = { "^exchange_", "^scale_", "^register_", "^bin_", "^icon_" }, Around = V(-914, GROUND, -180) + SHIFT, Factor = 0.42, Move = V(0, 0, 36) },
 }
 local function shrinkLandmarks(map)
 	for _, building in ipairs(BUILDINGS) do
@@ -126,7 +128,7 @@ local function shrinkLandmarks(map)
 			end
 			scaleAround(near, base, V(0.3, 0.55, 0.3))
 			-- They stood right in front of the signs of lots 3 and 6.
-			if base.X < -800 then
+			if base.X - SHIFT.X < -800 then
 				for _, piece in ipairs(near) do
 					piece.CFrame += V(-32, 0, 0)
 				end
@@ -230,7 +232,7 @@ local function carveCliffs(map)
 	for _, box in ipairs(pieces(map, "^cliff_rock")) do
 		local base = box.Position - V(0, box.Size.Y / 2, 0)
 		local width = math.max(box.Size.X, box.Size.Z)
-		local toward = (V(-555, base.Y, -99) - base) * V(1, 0, 1)
+		local toward = (MapPlace.Middle - base) * V(1, 0, 1)
 		local side = toward.Unit:Cross(Vector3.yAxis)
 		for index, spot in ipairs({ { 0, 0, 1, 1.12 }, { -0.36, 0.1, 0.7, 0.8 }, { 0.38, 0.06, 0.62, 0.66 }, { 0.08, 0.3, 0.42, 0.34 } }) do
 			local size = V(width * spot[3] * random:NextNumber(0.9, 1.1), box.Size.Y * spot[4] * random:NextNumber(0.92, 1.12), width * spot[3] * random:NextNumber(0.85, 1.05))
@@ -243,7 +245,7 @@ local function carveCliffs(map)
 		local base = box.Position - V(0, box.Size.Y / 2, 0)
 		for index, spot in ipairs({ { 1.25, 1.1 }, { 0.8, 0.72 } }) do
 			local size = V(box.Size.X * spot[1], box.Size.Y * spot[2], box.Size.Z * spot[1])
-			placeRock(template, folder, size, CFrame.new(base + V(0, size.Y * 0.42, (index - 1) * 14 * math.sign(-99 - base.Z))) * CFrame.Angles(0, random:NextNumber(0, 6.28), 0), random:NextNumber(0.05, 0.2))
+			placeRock(template, folder, size, CFrame.new(base + V(0, size.Y * 0.42, (index - 1) * 14 * math.sign(MapPlace.Middle.Z - base.Z))) * CFrame.Angles(0, random:NextNumber(0, 6.28), 0), random:NextNumber(0.05, 0.2))
 		end
 		box:Destroy()
 	end

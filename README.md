@@ -42,7 +42,7 @@ The server decides every roll, price, purchase and sale. Clients only send reque
 | `src/StarterPlayer/StarterPlayerScripts/FactoryVisuals.client.lua` | Stones on the belts, the bins, and the carried crate |
 | `src/StarterPlayer/StarterPlayerScripts/MachineMotion.client.lua`, `MachineLooks.client.lua` | Machine animation, and how ores change the machines |
 
-Most ore models are built in code when the server starts (`StoneModelBuilder.lua`). So are the landmarks and shops (`Landmarks.lua`, `Shops.lua`).
+The 66 ore models, the shapes of the produced stones, and the machines with their upgrades were modeled in Blender and are stored in the place (`ServerStorage.Models`, `ReplicatedStorage.StoneShapes`, `ReplicatedStorage.MachineKits`). `MachineModels.lua` puts the machines on each lot. The landmarks and shops are built in code when the server starts (`Landmarks.lua`, `Shops.lua`).
 
 Progress is saved with a lock for each server, so two servers can't overwrite each other. Studio uses its own storage.
 

@@ -4,13 +4,13 @@ local RunService = game:GetService("RunService")
 local ServerStorage = game:GetService("ServerStorage")
 
 local Services = script.Parent.Services
+local Config = require(ReplicatedStorage.Shared.Config)
 local PlayerDataService = require(Services.PlayerDataService)
 local RollingService = require(Services.RollingService)
 local MachineService = require(Services.MachineService)
 local ProgressionService = require(Services.ProgressionService)
 local LotService = require(Services.LotService)
 local MaterialService = require(Services.MaterialService)
-local StoneModelBuilder = require(Services.StoneModelBuilder)
 local SaveService = require(Services.SaveService)
 local QuestService = require(Services.QuestService)
 local ShardService = require(Services.ShardService)
@@ -57,12 +57,15 @@ local SaveSettings = remoteEvent("SaveSettings")
 local AdminMessage = remoteEvent("AdminMessage")
 remoteEvent("RollResult")
 
--- Build models for stones without one, then copy them all to clients so the
--- UI can show them.
+-- The ore models are copied to clients, so the UI can show them.
 local serverModels = ServerStorage:FindFirstChild("Models")
 local stoneModels = serverModels and serverModels:FindFirstChild("Stones")
 if stoneModels then
-	StoneModelBuilder.FillMissing(stoneModels)
+	for _, stone in ipairs(Config.Stones) do
+		if not stoneModels:FindFirstChild(stone.Name, true) then
+			warn("There is no model for", stone.Name)
+		end
+	end
 	local copy = stoneModels:Clone()
 	copy.Name = "StoneModels"
 	copy.Parent = ReplicatedStorage

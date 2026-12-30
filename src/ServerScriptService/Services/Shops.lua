@@ -16,6 +16,7 @@ local V = Vector3.new
 local CF = CFrame.new
 local rgb = Color3.fromRGB
 local FLOOR = 23.05
+local SHIFT = require(script.Parent.MapPlace).Shift
 local WIDTH, DEPTH = 40, 28
 local DECK = 0.47 -- height of the floor
 local OLD_DECK = 0.08 -- height the goods were placed on
@@ -47,17 +48,17 @@ local GOODS = {
 local SHOPS = {
 	{
 		Name = "POTION LAB", Color = rgb(58, 104, 92),
-		Old = CF(-925.8, FLOOR, -52.8) * angles(0, -90, 0), Home = CF(-927, FLOOR, -40) * angles(0, -90, 0),
+		Old = CF(-925.8, FLOOR, -52.8) * angles(0, -90, 0) + SHIFT, Home = CF(-927, FLOOR, -40) * angles(0, -90, 0) + SHIFT,
 		Goods = { "^itemshop_", "^potion_", "^bubbling_", "^mutation_" }, Shell = "itemshop",
 	},
 	{
 		Name = "STONE EXCHANGE", Color = rgb(150, 104, 48),
-		Old = CF(-925.8, FLOOR, -143.8) * angles(0, -90, 0), Home = CF(-927, FLOOR, -157.1) * angles(0, -90, 0),
+		Old = CF(-925.8, FLOOR, -143.8) * angles(0, -90, 0) + SHIFT, Home = CF(-927, FLOOR, -157.1) * angles(0, -90, 0) + SHIFT,
 		Goods = { "^exchange_", "^scale_", "^register_", "^bin_", "^icon_" }, Shell = "exchange",
 	},
 	{
 		Name = "EGG INCUBATOR", Color = rgb(112, 74, 104),
-		Old = CF(-170.6, FLOOR, -98.55) * angles(0, 90, 0), Home = CF(-168.6, FLOOR, -98.55) * angles(0, 90, 0),
+		Old = CF(-170.6, FLOOR, -98.55) * angles(0, 90, 0) + SHIFT, Home = CF(-168.6, FLOOR, -98.55) * angles(0, 90, 0) + SHIFT,
 		Goods = { "^eggshop_[bcg]", "^golden_egg", "^incubator_", "^pedestal_" }, Skip = "_causeway_", Shell = "eggshop",
 	},
 }

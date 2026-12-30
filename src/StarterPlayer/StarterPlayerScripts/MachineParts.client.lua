@@ -1,6 +1,9 @@
 -- Shows how far every factory is built. Each of the six machine parts gets new
 -- pieces at certain levels, better metal, and a row of ten lamps.
 --
+-- The pieces of the machines are modeled (ReplicatedStorage.MachineKits); each
+-- says from which level it is there and how it moves. The bins grow in code.
+--
 -- The server (MaterialService) publishes the levels on each lot as "Parts",
 -- "2,0,1,...", in the order of Config.MachineParts.
 
@@ -12,14 +15,10 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local LotSpace = require(ReplicatedStorage.Shared.LotSpace)
 
-local NAVY = Color3.fromRGB(64, 66, 76)
 local DARK = Color3.fromRGB(40, 40, 48)
 local BRASS = Color3.fromRGB(158, 112, 52)
 local WOOD = Color3.fromRGB(134, 82, 44)
 local GOLD = Color3.fromRGB(214, 150, 58)
-local CYAN = Color3.fromRGB(64, 138, 146)
-local PINK = Color3.fromRGB(170, 84, 152)
-local EMBER = Color3.fromRGB(206, 96, 36)
 local LAMP_OFF = Color3.fromRGB(56, 60, 84)
 local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
 local SPARKLE = "rbxasset://textures/particles/sparkles_main.dds"
@@ -39,162 +38,21 @@ local function turn(x, y, z)
 	return CFrame.Angles(math.rad(x), math.rad(y), math.rad(z))
 end
 
+-- Where the lamps of each part hang (marks on the lot), and which metal pieces
+-- get better.
+local MODELED = {
+	Drill = { Lamps = "LampsDrill", Metal = "^auger_" },
+	Elevator = { Lamps = "LampsElevator", Metal = "^bucket_" },
+	Scanner = { Lamps = "LampsScanner" },
+	Press = { Lamps = "LampsPress" },
+	Boiler = { Lamps = "LampsBoiler" },
+}
+
 -- kit:Add(level, size, cframe, color, options)
 --   level: from which level on the piece is there
---   options: Shape, Material, Light, Spin (radians per second), Pump (studs),
---   Phase, Smoke, Until (last level it is there)
+--   options: Material, Until (last level it is there)
 -- Every cframe starts at the middle of the top of the anchor part. -Z is the
 -- side players look at.
-local KITS = {}
-
-KITS.Drill = {
-	Anchor = "frame_deck",
-	Lamps = CF(0, -1.7, -5.75),
-	Metal = "^auger_",
-	Build = function(kit)
-		-- A gantry with a motor above the crown gear, growing stronger.
-		for _, x in ipairs({ -4.4, 4.4 }) do
-			for _, z in ipairs({ -4.4, 4.4 }) do
-				kit:Add(1, V(0.7, 6.2, 0.7), CF(x, 3.1, z), NAVY)
-				kit:Add(4, V(1.1, 0.5, 1.1), CF(x, 0.6, z), BRASS)
-			end
-			kit:Add(1, V(0.7, 0.7, 9.5), CF(x, 6.2, 0), BRASS)
-		end
-		kit:Add(1, V(9.5, 0.7, 0.7), CF(0, 6.2, -4.4), BRASS)
-		kit:Add(1, V(9.5, 0.7, 0.7), CF(0, 6.2, 4.4), BRASS)
-		kit:Add(1, V(8.2, 0.5, 2.6), CF(0, 6.3, 0), DARK)
-		kit:Add(1, V(2.6, 3.4, 3.4), CF(0, 7.9, 0) * turn(0, 0, 90), NAVY, { Shape = "Cylinder" })
-		kit:Add(2, V(0.4, 3.8, 3.8), CF(0, 7.4, 0) * turn(0, 0, 90), BRASS, { Shape = "Cylinder" })
-		kit:Add(3, V(0.4, 3.8, 3.8), CF(0, 8.5, 0) * turn(0, 0, 90), BRASS, { Shape = "Cylinder" })
-		-- Exhausts
-		for index, x in ipairs({ -3.2, 3.2 }) do
-			kit:Add(3 + index, V(3.4, 0.9, 0.9), CF(x, 8, 1.4) * turn(0, 0, 90), DARK, { Shape = "Cylinder" })
-			kit:Add(3 + index, V(0.4, 1.2, 1.2), CF(x, 9.7, 1.4) * turn(0, 0, 90), BRASS, { Shape = "Cylinder", Smoke = true })
-		end
-		-- A second gear train and glowing coils
-		kit:Add(6, V(0.6, 5.4, 5.4), CF(0, 9.6, 0) * turn(0, 0, 90), BRASS, { Shape = "Cylinder", Spin = 2.2 })
-		for index = 0, 3 do
-			kit:Add(6, V(6.4, 0.5, 0.8), CF(0, 9.6, 0) * turn(0, index * 45, 0), BRASS, { Spin = 2.2 })
-		end
-		for index, y in ipairs({ 1.6, 3, 4.4 }) do
-			kit:Add(6 + index, V(0.35, 3.1, 3.1), CF(0, y, 0) * turn(0, 0, 90), CYAN, { Shape = "Cylinder", Material = Enum.Material.Neon, Light = index == 2 and 12 or nil })
-		end
-		kit:Add(10, V(1.8, 1.8, 1.8), CF(0, 11.4, 0) * turn(45, 0, 35), GOLD, { Material = Enum.Material.Neon, Spin = 1.2, Light = 18 })
-	end,
-}
-
-KITS.Elevator = {
-	Anchor = "bin_rim",
-	Lamps = CF(0, -4.2, -4.7),
-	Metal = "^bucket_",
-	Build = function(kit)
-		-- The hopper grows upward and gets a sorting drum.
-		for index = 0, 3 do
-			local side = turn(0, index * 90, 0)
-			kit:Add(1, V(8.6, 1.5, 0.35), side * CF(0, 0.7, -4.3) * turn(-14, 0, 0), WOOD)
-			kit:Add(3, V(9.4, 1.5, 0.35), side * CF(0, 2.05, -4.7) * turn(-14, 0, 0), WOOD)
-			kit:Add(2, V(9.2, 0.3, 0.6), side * CF(0, 1.45, -4.5), BRASS)
-			kit:Add(4, V(10, 0.3, 0.6), side * CF(0, 2.85, -4.9), BRASS)
-			kit:Add(5, V(0.6, 3.6, 0.6), side * CF(4.6, 1.4, -4.6), NAVY)
-		end
-		kit:Add(6, V(8.6, 1.6, 1.6), CF(0, 3.4, 0), DARK, { Shape = "Cylinder", SpinX = 3 })
-		for index = 0, 3 do
-			kit:Add(6, V(7.6, 2.6, 0.3), CF(0, 3.4, 0) * turn(index * 45, 0, 0), BRASS, { SpinX = 3 })
-		end
-		for index, x in ipairs({ -3, 0, 3 }) do
-			kit:Add(6 + index, V(0.8, 0.8, 0.8), CF(x, 3.7, -5), GOLD, { Shape = "Ball", Material = Enum.Material.Neon, Light = 8 })
-		end
-		kit:Add(10, V(10.6, 0.4, 0.9), CF(0, 3.25, -5), GOLD, { Material = Enum.Material.Metal })
-		kit:Add(10, V(10.6, 0.4, 0.9), CF(0, 3.25, 5), GOLD, { Material = Enum.Material.Metal })
-	end,
-}
-
-KITS.Scanner = {
-	Anchor = "house_roof",
-	Lamps = CF(0, -1.9, -5.35),
-	Build = function(kit)
-		-- A mast with a turning dish that listens for rare stones.
-		kit:Add(1, V(3, 0.5, 3), CF(0, 0.25, 0), DARK)
-		kit:Add(1, V(3, 0.8, 0.8), CF(0, 1.9, 0) * turn(0, 0, 90), NAVY, { Shape = "Cylinder" })
-		for index = 0, 2 do
-			kit:Add(2, V(0.35, 3, 0.35), turn(0, index * 120, 0) * CF(0, 1.5, 1.3) * turn(-28, 0, 0), BRASS)
-		end
-		local function dish(level, last, width, color)
-			local head = CF(0, 3.9, 0) * turn(35, 0, 0)
-			kit:Add(level, V(0.35, width, width), head * CF(0, 0, 0) * turn(0, 0, 90), color, { Shape = "Cylinder", Spin = 0.9, Until = last })
-			kit:Add(level, V(0.3, width * 0.72, width * 0.72), head * CF(0, 0.2, 0) * turn(0, 0, 90), DARK, { Shape = "Cylinder", Spin = 0.9, Until = last })
-			kit:Add(level, V(0.18, 1.6, 0.18), head * CF(0, 0.9, 0), BRASS, { Spin = 0.9, Until = last })
-		end
-		dish(1, 3, 3.2, BRASS)
-		dish(4, 6, 4.4, BRASS)
-		dish(7, 10, 5.8, GOLD)
-		-- What it can find sits in the middle: gold, then crystal, then star.
-		local tip = CF(0, 3.9, 0) * turn(35, 0, 0) * CF(0, 1.9, 0)
-		kit:Add(1, V(0.6, 0.6, 0.6), tip, GOLD, { Shape = "Ball", Material = Enum.Material.Neon, Spin = 0.9, Until = 2 })
-		kit:Add(3, V(0.8, 0.8, 0.8), tip * turn(45, 0, 45), CYAN, { Material = Enum.Material.Neon, Spin = 0.9, Until = 5, Light = 10 })
-		kit:Add(6, V(1.1, 1.1, 1.1), tip * turn(45, 0, 45), PINK, { Material = Enum.Material.Neon, Spin = 0.9, Light = 14 })
-		for index, x in ipairs({ -3.8, 3.8 }) do
-			kit:Add(4 + index, V(0.25, 3.4, 0.25), CF(x, 1.7, 2.6), BRASS)
-			kit:Add(4 + index, V(0.6, 0.6, 0.6), CF(x, 3.5, 2.6), CYAN, { Shape = "Ball", Material = Enum.Material.Neon })
-		end
-		for index = 0, 5 do
-			kit:Add(9, V(2.6, 0.22, 0.22), turn(0, index * 60, 0) * CF(0, 6.7, -2.3), CYAN, { Material = Enum.Material.Neon, Spin = -1.4 })
-		end
-		kit:Add(10, V(1, 1, 1), CF(0, 6.7, 0) * turn(45, 0, 45), PINK, { Material = Enum.Material.Neon, Spin = 2, Light = 18 })
-	end,
-}
-
-KITS.Press = {
-	Anchor = "crusher_cap",
-	Lamps = CF(0, -1.7, -3.25),
-	Build = function(kit)
-		-- A stamping press: one hammer, later two, in a heavier frame.
-		for _, x in ipairs({ -2.2, 2.2 }) do
-			kit:Add(1, V(0.6, 5, 0.8), CF(x, 2.5, 0), NAVY)
-			kit:Add(3, V(0.9, 0.5, 1.2), CF(x, 0.5, 0), BRASS)
-			kit:Add(7, V(0.5, 4.6, 2.6), CF(x * 1.22, 2.6, 0), DARK)
-			kit:Add(8, V(0.2, 3.4, 0.4), CF(x * 1.36, 2.6, 0), EMBER, { Material = Enum.Material.Neon })
-		end
-		kit:Add(1, V(5.4, 0.9, 1.6), CF(0, 5.2, 0), BRASS)
-		kit:Add(1, V(0.7, 2.6, 0.7), CF(0, 3.7, 0), BRASS, { Pump = 0.75, Until = 4 })
-		kit:Add(1, V(1.9, 1.1, 1.7), CF(0, 2, 0), DARK, { Pump = 0.75, Until = 4 })
-		for index, x in ipairs({ -1, 1 }) do
-			kit:Add(5, V(0.55, 2.6, 0.55), CF(x, 3.7, 0), BRASS, { Pump = 0.8, Phase = index * math.pi })
-			kit:Add(5, V(1.5, 1.2, 2), CF(x, 2, 0), DARK, { Pump = 0.8, Phase = index * math.pi })
-			kit:Add(9, V(1.55, 0.3, 2.05), CF(x, 1.5, 0), EMBER, { Pump = 0.8, Phase = index * math.pi, Material = Enum.Material.Neon, Light = 9 })
-		end
-		kit:Add(2, V(1.4, 1.4, 1.4), CF(0, 6.2, 0), BRASS, { Shape = "Ball" })
-		kit:Add(4, V(0.4, 3, 3), CF(2.9, 5.2, 0), BRASS, { Shape = "Cylinder", SpinX = 3 })
-		kit:Add(6, V(0.4, 3, 3), CF(-2.9, 5.2, 0), BRASS, { Shape = "Cylinder", SpinX = -3 })
-		kit:Add(10, V(6.2, 0.5, 2.2), CF(0, 5.9, 0), GOLD, { Material = Enum.Material.Metal, Light = 12 })
-	end,
-}
-
-KITS.Boiler = {
-	Anchor = "boiler_plinth",
-	Lamps = CF(0, 11.4, -3.7),
-	Build = function(kit)
-		-- Extra steam tanks behind the drum, joined by pipes.
-		local function tank(level, x, height, color)
-			kit:Add(level, V(height, 2.6, 2.6), CF(x, height / 2, 7) * turn(0, 0, 90), color, { Shape = "Cylinder" })
-			kit:Add(level, V(2.6, 2.6, 2.6), CF(x, height, 7), color, { Shape = "Ball" })
-			kit:Add(level + 1, V(0.4, 2.9, 2.9), CF(x, height * 0.3, 7) * turn(0, 0, 90), BRASS, { Shape = "Cylinder" })
-			kit:Add(level + 1, V(0.4, 2.9, 2.9), CF(x, height * 0.75, 7) * turn(0, 0, 90), BRASS, { Shape = "Cylinder" })
-			kit:Add(level, V(0.6, 0.6, 3.4), CF(x, height * 0.55, 5), BRASS)
-		end
-		tank(1, -3.6, 12.5, NAVY)
-		tank(4, 3.6, 12.5, NAVY)
-		tank(7, 0, 15.5, DARK)
-		kit:Add(3, V(0.5, 0.5, 0.5), CF(-3.6, 14.1, 7), BRASS, { Shape = "Ball", Smoke = true })
-		kit:Add(6, V(0.5, 0.5, 0.5), CF(3.6, 14.1, 7), BRASS, { Shape = "Ball", Smoke = true })
-		kit:Add(9, V(7.6, 0.6, 0.6), CF(0, 11.4, 5.6), EMBER, { Material = Enum.Material.Neon, Light = 12 })
-		for index, y in ipairs({ 9, 11.4, 13.8 }) do
-			kit:Add(9, V(0.3, 2.8, 2.8), CF(0, y, 7) * turn(0, 0, 90), EMBER, { Shape = "Cylinder", Material = Enum.Material.Neon })
-		end
-		kit:Add(10, V(1.6, 1.6, 1.6), CF(0, 17.6, 7), GOLD, { Shape = "Ball", Material = Enum.Material.Neon, Light = 16, Smoke = true })
-	end,
-}
-
 -- Both bins grow the same way: higher walls, plank by plank.
 local function buildBin(kit)
 	for level = 1, 10 do
@@ -210,7 +68,7 @@ local function buildBin(kit)
 		kit:Add(9, V(0.9, 4.2, 0.9), corner * CF(3.5, 1.5, -3.5), GOLD, { Material = Enum.Material.Metal })
 	end
 end
-KITS.Bins = { Anchor = "ore_pickup_rim", Lamps = CF(0, -2.1, -3.95), Build = buildBin, Also = "refined_pickup_rim" }
+local BINS = { Anchor = "ore_pickup_rim", Lamps = CF(0, -2.1, -3.95), Build = buildBin, Also = "refined_pickup_rim" }
 
 ---------------------------------------------------------------------------
 
@@ -219,6 +77,7 @@ folder.Name = "MachineParts"
 folder.Parent = workspace
 
 local factories = {}
+local models = ReplicatedStorage:WaitForChild("MachineKits")
 
 local function emitter(parent, props)
 	local object = Instance.new("ParticleEmitter")
@@ -229,13 +88,12 @@ local function emitter(parent, props)
 	return object
 end
 
-local function newKit(factory, origin)
-	local kit = { Pieces = {}, Origin = origin }
+local function newKit(origin)
+	local kit = { Pieces = {}, Lamps = {}, Origin = origin }
 	function kit:Add(level, size, frame, color, options)
 		options = options or {}
 		local part = Instance.new("Part")
 		part.Size = size
-		part.Shape = options.Shape and Enum.PartType[options.Shape] or Enum.PartType.Block
 		part.CFrame = origin * frame
 		part.Color = color
 		-- Brass, iron and gold are metal; WOOD keeps its grain.
@@ -244,27 +102,40 @@ local function newKit(factory, origin)
 		part.CanCollide, part.CanTouch, part.CanQuery = false, false, false
 		part.TopSurface, part.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
 		part.CastShadow = size.Magnitude > 2
-		if options.Light then
+		table.insert(self.Pieces, { Part = part, From = level, Until = options.Until or math.huge, Size = size })
+	end
+	-- A modeled piece, already in its place.
+	function kit:AddModel(template, frame, turnedAround)
+		local part = template:Clone()
+		part.CFrame = frame
+		local range = part:GetAttribute("Light")
+		if range then
 			local light = Instance.new("PointLight")
-			light.Color = color
-			light.Range = options.Light
-			light.Brightness = 0.8
+			light.Color = part.Color
+			light.Range = range * 1.4
+			light.Brightness = 0.7
 			light.Parent = part
 		end
-		if options.Smoke then
-			emitter(part, {
+		if part:GetAttribute("Smoke") then
+			local top = Instance.new("Attachment")
+			top.Position = Vector3.new(0, part.Size.Y / 2, 0)
+			top.Parent = part
+			emitter(top, {
 				Texture = SMOKE, Rate = 5, Lifetime = NumberRange.new(1, 2), Speed = NumberRange.new(2, 4), SpreadAngle = Vector2.new(12, 12),
-				EmissionDirection = options.Shape == "Cylinder" and Enum.NormalId.Right or Enum.NormalId.Top,
 				Size = NumberSequence.new(0.6, 2.4), Transparency = NumberSequence.new(0.6, 1), Color = ColorSequence.new(Color3.fromRGB(190, 200, 212)),
 				Acceleration = Vector3.new(0, 1, 0),
 			})
 		end
-		table.insert(self.Pieces, { Part = part, From = level, Until = options.Until or math.huge, Size = size, Frame = frame, Spin = options.Spin, SpinX = options.SpinX, Pump = options.Pump, Phase = options.Phase or 0 })
+		local axis = part:GetAttribute("Axis")
+		table.insert(self.Pieces, {
+			Part = part, From = part:GetAttribute("From") or 1, Until = part:GetAttribute("Until") or math.huge, Size = part.Size, Rest = frame,
+			Move = part:GetAttribute("Move"), Speed = part:GetAttribute("Speed"), Axis = axis and turnedAround:VectorToWorldSpace(axis), Phase = part:GetAttribute("Phase") or 0,
+		})
 	end
 	return kit
 end
 
-local function addLamps(factory, kit, frame)
+local function addLamps(kit, frame)
 	kit:Add(1, V(5.1, 0.85, 0.2), frame, DARK)
 	local lamps = {}
 	for index = 1, Config.MaxPartLevel do
@@ -277,7 +148,7 @@ local function addLamps(factory, kit, frame)
 		lamp.CastShadow = false
 		lamps[index] = lamp
 	end
-	return lamps
+	kit.Lamps = lamps
 end
 
 -- Better metal on the pieces of the original model.
@@ -346,31 +217,52 @@ local function setLevel(section, level, quiet)
 	end
 	if not quiet and before and level > before then
 		for _, kit in ipairs(section.Kits) do
-			celebrate((kit.Origin * CF(0, 2, -2)).Position, GOLD)
+			celebrate((kit.Origin * CF(0, 1, -2)).Position, GOLD)
 		end
 	end
 end
 
 local function setup(lot)
+	if not LotSpace.WaitForMachines(lot) then
+		return
+	end
 	local factory = { Lot = lot, Sections = {}, Clocks = { Extractor = 0, Refinery = 0 }, Speeds = { Extractor = 0.2, Refinery = 0.2 }, Center = lot:GetPivot().Position }
 	for index, part in ipairs(Config.MachineParts) do
-		local design = KITS[part.Id]
 		local section = { Kits = {}, MetalParts = {}, Machine = part.Machine == "Refinery" and "Refinery" or "Extractor" }
-		for _, name in ipairs({ design.Anchor, design.Also }) do
-			local anchor = lot:WaitForChild(name, 40)
-			if anchor then
-				local kit = newKit(factory, LotSpace.Of(lot).Rotation + anchor.Position + Vector3.new(0, anchor.Size.Y / 2, 0))
-				design.Build(kit)
-				kit.Lamps = addLamps(factory, kit, design.Lamps)
+		local turnedAround = LotSpace.Of(lot).Rotation
+		local design = MODELED[part.Id]
+		if design then
+			local mark = lot:WaitForChild(design.Lamps, 40)
+			if mark then
+				local kit = newKit(turnedAround + mark.Position)
+				local pivot = lot:GetPivot()
+				for _, template in ipairs(models:GetChildren()) do
+					if template:GetAttribute("Kit") == part.Id then
+						kit:AddModel(template, pivot * template.CFrame, turnedAround)
+					end
+				end
+				addLamps(kit, CF())
 				table.insert(section.Kits, kit)
 			else
-				warn("Machine parts need", name, "in", lot.Name)
+				warn("Machine parts need", design.Lamps, "in", lot.Name)
 			end
-		end
-		if design.Metal then
-			for _, object in ipairs(lot:GetDescendants()) do
-				if object:IsA("MeshPart") and string.find(object.Name, design.Metal) and object.Name ~= "auger_bearing" and object.Name ~= "auger_bearing_lower" then
-					table.insert(section.MetalParts, { Object = object })
+			if design.Metal then
+				for _, object in ipairs(lot:GetChildren()) do
+					if object:IsA("MeshPart") and string.find(object.Name, design.Metal) then
+						table.insert(section.MetalParts, { Object = object })
+					end
+				end
+			end
+		else
+			for _, name in ipairs({ BINS.Anchor, BINS.Also }) do
+				local anchor = lot:WaitForChild(name, 40)
+				if anchor then
+					local kit = newKit(turnedAround + anchor.Position + Vector3.new(0, anchor.Size.Y / 2, 0))
+					BINS.Build(kit)
+					addLamps(kit, BINS.Lamps)
+					table.insert(section.Kits, kit)
+				else
+					warn("Machine parts need", name, "in", lot.Name)
 				end
 			end
 		end
@@ -422,17 +314,14 @@ RunService.PreRender:Connect(function(dt)
 				local clock = factory.Clocks[section.Machine]
 				for _, kit in ipairs(section.Kits) do
 					for _, piece in ipairs(kit.Pieces) do
-						if piece.Part.Parent then
-							if piece.Spin then
-								piece.Part.CFrame = kit.Origin * CFrame.Angles(0, clock * piece.Spin, 0) * piece.Frame
-							elseif piece.SpinX then
-								local center = CF(piece.Frame.Position)
-								piece.Part.CFrame = kit.Origin * center * CFrame.Angles(clock * piece.SpinX, 0, 0) * piece.Frame.Rotation
-							elseif piece.Pump then
-								-- Lifts slowly, drops hard.
-								local t = (clock * 0.9 + piece.Phase / (2 * math.pi)) % 1
+						if piece.Move and piece.Part.Parent then
+							if piece.Move == "Spin" then
+								piece.Part.CFrame = CF(piece.Rest.Position) * CFrame.fromAxisAngle(piece.Axis, clock * piece.Speed) * piece.Rest.Rotation
+							elseif piece.Move == "Pump" then
+								-- Lifts slowly, drops hard. Speed is the height in units of 4.5 studs.
+								local t = (clock * 0.9 + piece.Phase / 2) % 1
 								local lift = t < 0.75 and TweenService:GetValue(t / 0.75, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut) or 1 - ((t - 0.75) / 0.25) ^ 3
-								piece.Part.CFrame = kit.Origin * piece.Frame + Vector3.new(0, (lift - 1) * piece.Pump + piece.Pump * 0.5, 0)
+								piece.Part.CFrame = piece.Rest + Vector3.new(0, lift * piece.Speed * 4.5, 0)
 							end
 						end
 					end
