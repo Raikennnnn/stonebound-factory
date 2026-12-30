@@ -17,6 +17,8 @@ local Cinematics = require(script.Parent:WaitForChild("Cinematics"))
 local RollReveal = {}
 
 local CARD_SECONDS = 6
+local COUNT_SECONDS = 0.6 -- the odds count up this long
+local READ_SECONDS = 0.6 -- the real odds stay at least this long when a click ends the count
 local CARD_SIZE = Vector2.new(300, 126)
 
 -- Checked from the top down; `Odds` is the "1 in N" needed.
@@ -230,7 +232,7 @@ local function playReveal(result, tier, token)
 		title ..= " " .. tier.Title
 	end
 	text(-220, 36, title, Theme.Colors.AccentAlt)
-	local odds = text(150, 48, result.Odds and "1 in 1" or "STARTER STONE", color)
+	local odds = text(150, 48, Format.Odds(result.Odds) or "STARTER STONE", color)
 	text(204, 28, result.DisplayName or result.Name, Theme.Colors.Text)
 	text(238, 18, rarityLine(result) .. "  •  " .. Format.Power(result), Theme.RarityColor(result.Rarity))
 	local reason = Config.PriceReason(result.Mutation, result.Traits)
@@ -245,14 +247,34 @@ local function playReveal(result, tier, token)
 	text(292, 16, Format.Traits(result.Traits), #(result.Traits or {}) > 0 and Theme.Colors.Success or Theme.Colors.MutedText)
 
 	-- Count up to the real odds, then wait for a click or the timer. The click
-	-- that skipped the cutscene must not also skip the result.
+	-- that skipped the cutscene must not also skip the result, and one during the
+	-- count only ends the count: the last number shown is always the real one.
 	clicked = false
 	local startedAt = os.clock()
-	while os.clock() - startedAt < tier.Hold and not clicked and not replaced() do
-		if result.Odds then
-			local alpha = math.min(1, (os.clock() - startedAt) / 0.7)
+	local closeAt = startedAt + tier.Hold
+	if result.Odds and not GuiService.ReducedMotionEnabled then
+		odds.TextTransparency = 0.4 -- faded while it is not the real number yet
+		while not clicked and not replaced() do
+			local alpha = (os.clock() - startedAt) / COUNT_SECONDS
+			if alpha >= 1 then
+				break
+			end
 			odds.Text = Format.Odds(1 + (result.Odds - 1) * (1 - (1 - alpha) ^ 3))
+			RunService.RenderStepped:Wait()
 		end
+		if replaced() then
+			return
+		end
+		odds.Text = Format.Odds(result.Odds)
+		odds.TextTransparency = 0
+		local pop = UIKit.New("UIScale", { Scale = 1.2, Parent = odds })
+		UIKit.Tween(pop, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 })
+		if clicked then
+			clicked = false
+			closeAt = os.clock() + READ_SECONDS
+		end
+	end
+	while os.clock() < closeAt and not clicked and not replaced() do
 		RunService.RenderStepped:Wait()
 	end
 	if not replaced() then
