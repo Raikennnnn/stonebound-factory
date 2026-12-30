@@ -627,7 +627,7 @@ local function setupLot(lot)
 		end
 		return part
 	end
-	local space = LotSpace.Of(lot)
+	local extractor, refinery = LotSpace.OfMachine(lot, "Extractor"), LotSpace.OfMachine(lot, "Refinery")
 	local extras = {} -- pieces that belong to this lot but live in the folder
 	local parts = {}
 	for key, name in pairs({
@@ -652,17 +652,19 @@ local function setupLot(lot)
 	end
 
 	-- Open the bins and give each a wooden shelf for the pile.
-	for _, pair in ipairs({ { parts.RawLid, parts.RawBin }, { parts.RefinedLid, parts.RefinedBin } }) do
+	for _, pair in ipairs({ { parts.RawLid, parts.RawBin, extractor }, { parts.RefinedLid, parts.RefinedBin, refinery } }) do
 		pair[1].Transparency = 1
 		local shelf = newPart(Vector3.new(6.1, 0.25, 5.9), DARK_WOOD, Enum.Material.WoodPlanks)
 		shelf.Name = "BinShelf"
 		shelf.Anchored = true
-		shelf.Position = pair[2].Position + Vector3.new(0, BIN_SHELF - 0.1, 0)
+		shelf.CFrame = pair[3].Rotation + pair[2].Position + Vector3.new(0, BIN_SHELF - 0.1, 0)
 		shelf.Parent = folder
 		table.insert(extras, shelf)
 	end
 
-	-- Routes are laid out in the design of the lot and turned at the end.
+	-- Routes are laid out in the straight row the machines were modeled in, and
+	-- go to where the machine stands at the end.
+	local space = extractor
 	local function at(part)
 		return space:PointToObjectSpace(part.Position)
 	end
@@ -680,6 +682,7 @@ local function setupLot(lot)
 		{ Position = top(parts.InDrop, -0.95) + up, Seconds = 0.4 },
 	}
 	rawRoute[4].Seconds = (rawRoute[4].Position - rawRoute[3].Position).Magnitude / Config.BeltSpeed.Raw
+	space = refinery
 	local refinedUp = Vector3.new(0, 0.4, 0)
 	local refinedRoute = {
 		{ Position = at(parts.Port) },
@@ -690,9 +693,9 @@ local function setupLot(lot)
 	}
 
 	refinedRoute[4].Seconds = (refinedRoute[4].Position - refinedRoute[3].Position).Magnitude / Config.BeltSpeed.Refined
-	for _, route in ipairs({ rawRoute, refinedRoute }) do
+	for route, machine in pairs({ [rawRoute] = extractor, [refinedRoute] = refinery }) do
 		for _, point in ipairs(route) do
-			point.Position = space * point.Position
+			point.Position = machine * point.Position
 		end
 	end
 
@@ -700,8 +703,8 @@ local function setupLot(lot)
 		Lot = lot,
 		Funnel = parts.Funnel.Position + Vector3.new(0, parts.Funnel.Size.Y / 2, 0),
 		Booth = parts.Counter.Position + Vector3.new(0, 1.2, 0),
-		RawBin = space.Rotation + parts.RawBin.Position,
-		RefinedBin = space.Rotation + parts.RefinedBin.Position,
+		RawBin = extractor.Rotation + parts.RawBin.Position,
+		RefinedBin = refinery.Rotation + parts.RefinedBin.Position,
 	}
 	lots[lot] = visuals
 

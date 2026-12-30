@@ -6,7 +6,7 @@
 -- machine it runs with). A piece turns around its own position. The motion runs
 -- here on the client, so it is smooth and costs the server nothing.
 --
--- Directions use the lot's own axes: +X is toward the drill, -X toward the
+-- Directions are those of the row the machines were modeled in: +X is toward the drill, -X toward the
 -- refined bin, +Y is up.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -96,8 +96,8 @@ local function setup(lot)
 	if not LotSpace.WaitForMachines(lot) then
 		return
 	end
-	-- From the design of the lot to the world.
-	local facing = LotSpace.Of(lot).Rotation
+	-- From the row the machines were modeled in to the world.
+	local facing = { Extractor = LotSpace.OfMachine(lot, "Extractor").Rotation, Refinery = LotSpace.OfMachine(lot, "Refinery").Rotation }
 	local function mark(name)
 		local part = lot:WaitForChild(name, 10)
 		return part and part.Position or lot:GetPivot().Position
@@ -151,9 +151,9 @@ local function setup(lot)
 	local rod = machine.Rods[1]
 	if rod and machine.Wheel then
 		local pin = mark("conrod_pin")
-		local right = facing:VectorToWorldSpace(X)
+		local right = facing.Refinery:VectorToWorldSpace(X)
 		machine.Engine = {
-			Crank = math.abs((pin - machine.Wheel):Dot(right)), Right = right, Axis = facing:VectorToWorldSpace(Z), RodLength = math.abs((rod.Rest.Position - pin):Dot(right)),
+			Crank = math.abs((pin - machine.Wheel):Dot(right)), Right = right, Axis = facing.Refinery:VectorToWorldSpace(Z), RodLength = math.abs((rod.Rest.Position - pin):Dot(right)),
 		}
 	end
 	machine.Piston = rod and rod.Rest.Position or machine.Center
@@ -182,7 +182,7 @@ local function setup(lot)
 	machine.Effects = {}
 	-- Places are studs from the mark of a section.
 	local function addEffect(group, name, section, offset, color, range, brightness, emitters)
-		local part, light = effectPoint(name, mark(section) + facing:VectorToWorldSpace(offset), color, range)
+		local part, light = effectPoint(name, mark(section) + facing[group]:VectorToWorldSpace(offset), color, range)
 		local effect = { Group = group, Light = light, Brightness = brightness, Emitters = {} }
 		for _, props in ipairs(emitters) do
 			table.insert(effect.Emitters, emitter(part, props))

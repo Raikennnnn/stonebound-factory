@@ -18,7 +18,7 @@ local PIECES = {
 	Scanner = { Section = 2, From = Vector3.new(-0.5, 0.35, -1) },
 	Press = { Section = 4, From = Vector3.new(0.7, 0.4, -1) },
 	Boiler = { Section = 5, From = Vector3.new(0.5, 0.35, -1) },
-	Bins = { Patterns = { "^ore_pickup_corner", "^ore_pickup_wall", "^ore_pickup_floor" }, From = Vector3.new(0.7, 0.8, -1) },
+	Bins = { Machine = "Extractor", Patterns = { "^ore_pickup_corner", "^ore_pickup_wall", "^ore_pickup_floor" }, From = Vector3.new(0.7, 0.8, -1) },
 }
 
 local function belongs(object, design)
@@ -41,6 +41,8 @@ end)
 
 local function draw(viewport, partId, level)
 	local design = PIECES[partId]
+	local machine = design.Machine or Config.GetSlotMachine(design.Section)
+	local space = LotSpace.OfMachine(ownLot, machine)
 	local model = Instance.new("Model")
 	local function add(object, frame)
 		local copy = object:Clone()
@@ -58,7 +60,7 @@ local function draw(viewport, partId, level)
 	if design.Section then
 		for _, piece in ipairs(ReplicatedStorage.MachineKits:GetChildren()) do
 			if piece:GetAttribute("Kit") == partId and level >= (piece:GetAttribute("From") or 1) and level <= (piece:GetAttribute("Until") or math.huge) then
-				add(piece, ownLot:GetPivot() * piece.CFrame)
+				add(piece, space * LotSpace.Of(ownLot):Inverse() * ownLot:GetPivot() * piece.CFrame)
 			end
 		end
 	end
@@ -70,7 +72,7 @@ local function draw(viewport, partId, level)
 	local center, size = model:GetBoundingBox()
 	local camera = Instance.new("Camera")
 	camera.FieldOfView = 25
-	camera.CFrame = CFrame.lookAt(center.Position + LotSpace.Of(ownLot):VectorToWorldSpace(design.From.Unit) * size.Magnitude * 1.92, center.Position)
+	camera.CFrame = CFrame.lookAt(center.Position + space:VectorToWorldSpace(design.From.Unit) * size.Magnitude * 1.92, center.Position)
 	camera.Parent = viewport
 	viewport.CurrentCamera = camera
 	return true

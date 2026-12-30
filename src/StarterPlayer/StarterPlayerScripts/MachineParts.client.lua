@@ -68,7 +68,7 @@ local function buildBin(kit)
 		kit:Add(9, V(0.9, 4.2, 0.9), corner * CF(3.5, 1.5, -3.5), GOLD, { Material = Enum.Material.Metal })
 	end
 end
-local BINS = { Anchor = "ore_pickup_rim", Lamps = CF(0, -2.1, -3.95), Build = buildBin, Also = "refined_pickup_rim" }
+local BINS = { Anchors = { Extractor = "ore_pickup_rim", Refinery = "refined_pickup_rim" }, Lamps = CF(0, -2.1, -3.95), Build = buildBin }
 
 ---------------------------------------------------------------------------
 
@@ -89,6 +89,7 @@ local function emitter(parent, props)
 end
 
 local function newKit(origin)
+	-- Origin is turned like the machine the kit belongs to.
 	local kit = { Pieces = {}, Lamps = {}, Origin = origin }
 	function kit:Add(level, size, frame, color, options)
 		options = options or {}
@@ -105,7 +106,7 @@ local function newKit(origin)
 		table.insert(self.Pieces, { Part = part, From = level, Until = options.Until or math.huge, Size = size })
 	end
 	-- A modeled piece, already in its place.
-	function kit:AddModel(template, frame, turnedAround)
+	function kit:AddModel(template, frame)
 		local part = template:Clone()
 		part.CFrame = frame
 		local range = part:GetAttribute("Light")
@@ -129,7 +130,7 @@ local function newKit(origin)
 		local axis = part:GetAttribute("Axis")
 		table.insert(self.Pieces, {
 			Part = part, From = part:GetAttribute("From") or 1, Until = part:GetAttribute("Until") or math.huge, Size = part.Size, Rest = frame,
-			Move = part:GetAttribute("Move"), Speed = part:GetAttribute("Speed"), Axis = axis and turnedAround:VectorToWorldSpace(axis), Phase = part:GetAttribute("Phase") or 0,
+			Move = part:GetAttribute("Move"), Speed = part:GetAttribute("Speed"), Axis = axis and origin:VectorToWorldSpace(axis), Phase = part:GetAttribute("Phase") or 0,
 		})
 	end
 	return kit
@@ -229,16 +230,15 @@ local function setup(lot)
 	local factory = { Lot = lot, Sections = {}, Clocks = { Extractor = 0, Refinery = 0 }, Speeds = { Extractor = 0.2, Refinery = 0.2 }, Center = lot:GetPivot().Position }
 	for index, part in ipairs(Config.MachineParts) do
 		local section = { Kits = {}, MetalParts = {}, Machine = part.Machine == "Refinery" and "Refinery" or "Extractor" }
-		local turnedAround = LotSpace.Of(lot).Rotation
+		local pivot = LotSpace.OfMachine(lot, section.Machine) * LotSpace.Of(lot):Inverse() * lot:GetPivot()
 		local design = MODELED[part.Id]
 		if design then
 			local mark = lot:WaitForChild(design.Lamps, 40)
 			if mark then
-				local kit = newKit(turnedAround + mark.Position)
-				local pivot = lot:GetPivot()
+				local kit = newKit(pivot.Rotation + mark.Position)
 				for _, template in ipairs(models:GetChildren()) do
 					if template:GetAttribute("Kit") == part.Id then
-						kit:AddModel(template, pivot * template.CFrame, turnedAround)
+						kit:AddModel(template, pivot * template.CFrame)
 					end
 				end
 				addLamps(kit, CF())
@@ -254,10 +254,10 @@ local function setup(lot)
 				end
 			end
 		else
-			for _, name in ipairs({ BINS.Anchor, BINS.Also }) do
+			for machine, name in pairs(BINS.Anchors) do
 				local anchor = lot:WaitForChild(name, 40)
 				if anchor then
-					local kit = newKit(turnedAround + anchor.Position + Vector3.new(0, anchor.Size.Y / 2, 0))
+					local kit = newKit(LotSpace.OfMachine(lot, machine).Rotation + anchor.Position + Vector3.new(0, anchor.Size.Y / 2, 0))
 					BINS.Build(kit)
 					addLamps(kit, BINS.Lamps)
 					table.insert(section.Kits, kit)

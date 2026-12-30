@@ -472,11 +472,12 @@ local function findLeverTarget(lot)
 end
 
 local function buildInteractions(player, state, lot)
-	local space = LotSpace.Of(lot)
+	local extractorSpace, refinerySpace = LotSpace.OfMachine(lot, "Extractor"), LotSpace.OfMachine(lot, "Refinery")
 	local out = state.OutputCFrame.Position
 	local anchor = lot:FindFirstChild("OrePickupAnchor", true)
 	local collectPos = surfacePosition(anchor, Vector3.new(out.X, 0.25, out.Z))
 	local collectPad = makePad(lot, "CollectionPad", collectPos, Color3.fromRGB(70, 235, 135))
+	collectPad.CFrame = extractorSpace.Rotation + collectPos
 	makeLabel(collectPad, "CollectionLabel", "PICK UP RAW STONES", Color3.fromRGB(100, 255, 160), Vector3.new(0, 2.5, 0))
 	state.CollectPrompt = connectInteraction(player, collectPad, "CollectPrompt", "Collect", "Conveyor Output", function()
 		MaterialService.Collect(player)
@@ -486,6 +487,7 @@ local function buildInteractions(player, state, lot)
 	local depAnchor = lot:FindFirstChild("RefineryDepositAnchor", true)
 	local depositPos = surfacePosition(depAnchor, Vector3.new(state.LotOffsetX + 8, 0.25, -15))
 	local depositPad = makePad(lot, "RefineryInputPad", depositPos, Color3.fromRGB(70, 185, 255))
+	depositPad.CFrame = refinerySpace.Rotation + depositPos
 	state.DepositPrompt = connectInteraction(player, depositPad, "DepositPrompt", "Insert", "Raw Stones", function()
 		MaterialService.Deposit(player)
 	end)
@@ -494,6 +496,7 @@ local function buildInteractions(player, state, lot)
 	local refPickup = lot:FindFirstChild("refined_pickup_pad", true)
 	local refinedPos = surfacePosition(refPickup, Vector3.new(state.LotOffsetX + 17, 0.25, -16))
 	local refinedPad = makePad(lot, "RefineryOutputPad", refinedPos, Color3.fromRGB(190, 105, 255))
+	refinedPad.CFrame = refinerySpace.Rotation + refinedPos
 	state.RefinedPrompt = connectInteraction(player, refinedPad, "CollectRefinedPrompt", "Collect", "Refined Stones", function()
 		MaterialService.CollectRefined(player)
 	end)
@@ -530,8 +533,9 @@ local function buildInteractions(player, state, lot)
 	local house, bin = lot:FindFirstChild("Section2", true), lot:FindFirstChild("Section3", true)
 	if house and bin then
 		inspect.Size = Vector3.new(6, 0.35, 4)
-		local front = space:VectorToWorldSpace(Vector3.new(0, 0, -10))
-		inspect.Position = Vector3.new((house.Position.X + bin.Position.X) / 2, inspect.Position.Y, bin.Position.Z + front.Z)
+		-- Worked out where the machine was modeled, in one row, and turned with it.
+		local from, to = extractorSpace:PointToObjectSpace(house.Position), extractorSpace:PointToObjectSpace(bin.Position)
+		inspect.CFrame = extractorSpace * CFrame.new((from.X + to.X) / 2, inspect.Position.Y, to.Z - 10)
 	end
 	inspect.Anchored = true
 	inspect.Color = Color3.fromRGB(255, 155, 45)
@@ -563,8 +567,8 @@ local function buildInteractions(player, state, lot)
 		refineryInspect:ClearAllChildren()
 		refineryInspect.Name = "RefineryInspect"
 		refineryInspect.Size = Vector3.new(5, 0.35, 4)
-		local beside = space:VectorToWorldSpace(Vector3.new(1, 0, -5.4))
-		refineryInspect.Position = Vector3.new(bed.Position.X + beside.X, floor + 0.18, bed.Position.Z + beside.Z)
+		local beside = refinerySpace:VectorToWorldSpace(Vector3.new(1, 0, -5.4))
+		refineryInspect.CFrame = refinerySpace.Rotation + Vector3.new(bed.Position.X + beside.X, floor + 0.18, bed.Position.Z + beside.Z)
 		refineryInspect.Parent = lot
 		makeLabel(refineryInspect, "InspectLabel", "INSPECT REFINERY", Color3.fromRGB(255, 205, 90), Vector3.new(0, 2.5, 0))
 		connectInteraction(player, refineryInspect, "InspectRefineryPrompt", "Inspect", "Refinery", function() end).Triggered:Connect(function(triggeringPlayer)

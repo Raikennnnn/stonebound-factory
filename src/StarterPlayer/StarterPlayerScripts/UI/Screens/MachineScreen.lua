@@ -183,19 +183,19 @@ local function drawFrame(window, machine)
 end
 
 -- A picture of the player's own machine as it looks right now.
-local function drawPortrait(viewport, view)
+local function drawPortrait(viewport, view, machine)
 	viewport:ClearAllChildren()
 	local lot = UpgradeBoard.FindOwnLot()
 	local anchor = lot and lot:FindFirstChild(view.Part, true)
 	if not anchor then
 		return
 	end
-	local space = LotSpace.Of(lot)
+	local space = LotSpace.OfMachine(lot, machine)
 	local center = anchor.Position + space:VectorToWorldSpace(view.Middle)
 	local function copy(root)
 		for _, part in ipairs(root:GetDescendants()) do
 			if part:IsA("BasePart") and part.Transparency < 1 and part.Archivable then
-				local offset = part.Position - center
+				local offset = space:VectorToObjectSpace(part.Position - center)
 				if math.abs(offset.X) < view.Reach.X and math.abs(offset.Y) < view.Reach.Y and math.abs(offset.Z) < view.Reach.Z and part.Size.Magnitude < 40 then
 					local clone = part:Clone()
 					clone:ClearAllChildren()
@@ -598,7 +598,7 @@ local function newScreen(machine, parent, options)
 			page = 1
 			return
 		end
-		drawPortrait(portrait, info.View)
+		drawPortrait(portrait, info.View, machine)
 		windowScale.Scale = 0.9
 		UIKit.Tween(windowScale, Theme.Tween.Pop, { Scale = 1 })
 		while root.Visible do
@@ -612,7 +612,7 @@ local function newScreen(machine, parent, options)
 			if key and key ~= portraitKey then
 				if portraitKey then
 					task.wait(1)
-					drawPortrait(portrait, info.View)
+					drawPortrait(portrait, info.View, machine)
 				end
 				portraitKey = key
 			end

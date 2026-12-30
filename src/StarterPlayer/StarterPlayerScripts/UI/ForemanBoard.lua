@@ -1,4 +1,4 @@
--- The foreman's chalkboard next to the refined bin: the purchase that helps
+-- The foreman's chalkboard beside the way out at the back: the purchase that helps
 -- most right now, how close the player is, and a click, tap or E to buy it.
 
 local Players = game:GetService("Players")

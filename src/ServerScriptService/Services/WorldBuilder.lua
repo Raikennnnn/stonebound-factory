@@ -645,7 +645,7 @@ function WorldBuilder.CreateLot(lotIndex, owner)
 		local tray = Instance.new("Part")
 		tray.Name = "RefineryOutputTray"
 		tray.Size = Vector3.new(7, 1.2, 7)
-		tray.Position = refinedPickup.Position + Vector3.new(0, 0.6, 0)
+		tray.CFrame = LotSpace.Places.Refinery.Rotation + refinedPickup.Position + Vector3.new(0, 0.6, 0)
 		tray.Anchored = true
 		tray.Transparency = 1
 		tray.CanCollide = false

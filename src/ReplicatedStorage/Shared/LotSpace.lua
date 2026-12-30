@@ -7,7 +7,22 @@
 --   design position = space:PointToObjectSpace(world position)
 --   world CFrame    = space * design CFrame
 
+-- The two machines stand diagonally in the back corners, with the way out to
+-- the back between them. They were modeled in one straight row, so each has a
+-- space of its own, in which it still stands in that row:
+--   LotSpace.OfMachine(lot, "Extractor") goes from the row to the world.
+
 local LotSpace = {}
+
+-- Where a point of the row (first) stands now (second), and how the machine is
+-- turned around it. Studs in the lot's own space.
+local function place(from, to, degrees)
+	return CFrame.new(to) * CFrame.Angles(0, math.rad(degrees), 0) * CFrame.new(-from)
+end
+LotSpace.Places = {
+	Extractor = place(Vector3.new(13.2, 0, 25.6), Vector3.new(29, 0, 40), 45), -- the raw bin
+	Refinery = place(Vector3.new(4.5, 0, 25.6), Vector3.new(-25, 0, 41), -45), -- the crusher
+}
 
 function LotSpace.Turned(center)
 	return CFrame.new(center) * CFrame.Angles(0, math.pi, 0) * CFrame.new(-center)
@@ -16,6 +31,12 @@ end
 function LotSpace.Of(lot)
 	local center = lot:GetAttribute("TurnedAround")
 	return center and LotSpace.Turned(center) or CFrame.identity
+end
+
+function LotSpace.OfMachine(lot, machine)
+	local space = LotSpace.Of(lot)
+	local pivot = space:Inverse() * lot:GetPivot()
+	return space * pivot * LotSpace.Places[machine] * pivot:Inverse()
 end
 
 -- For clients: waits until every piece of the machines has arrived. Returns

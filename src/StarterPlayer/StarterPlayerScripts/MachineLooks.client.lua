@@ -116,7 +116,8 @@ end
 
 ---------------------------------------------------------------------------
 -- A group holds everything one stone (or combination) adds to a machine. All
--- its positions are in the design of the lot; Space turns them to the world.
+-- its positions are in the row the machines were modeled in; Space takes them
+-- to where its machine stands.
 
 local Group = {}
 Group.__index = Group
@@ -992,7 +993,7 @@ local function buildCombo(lot, machine, stones)
 	end
 	local info = MACHINE_CENTERS[machine]
 	local center = lot.Sections[first].Position + info.Offset
-	local group = newGroup(lot.Space, center, nil, info.Scale)
+	local group = newGroup(lot.Spaces[machine], center, nil, info.Scale)
 	COMBOS[combo.Effect](group, center, info, themeFor(combo[1]), themeFor(combo[2]), sockets, used)
 	return group
 end
@@ -1021,6 +1022,7 @@ local function update(lot, quiet)
 		local entry = stones[slot]
 		local key = entry and entry.Id .. ":" .. entry.Mutation .. ":" .. detail or ""
 		local machine = Config.GetSlotMachine(slot)
+		local space = lot.Spaces[machine]
 		keys[machine] ..= key .. ","
 		if key ~= state.Key then
 			state.Key = key
@@ -1030,13 +1032,13 @@ local function update(lot, quiet)
 			end
 			setPaint(state.Paint, entry and themeOf(entry.Id, entry.Mutation))
 			if entry then
-				state.Group = buildSection(lot.Space, state.Section, state.Position, entry.Id, entry.Mutation)
+				state.Group = buildSection(space, state.Section, state.Position, entry.Id, entry.Mutation)
 				if not quiet then
 					growIn(state.Group)
-					celebrate(lot.Space * (state.Position + state.Section.Socket), state.Group.Theme)
+					celebrate(space * (state.Position + state.Section.Socket), state.Group.Theme)
 				end
 			elseif not quiet then
-				Sounds.At(lot.Space * (state.Position + state.Section.Socket), "Clank", 1)
+				Sounds.At(space * (state.Position + state.Section.Socket), "Clank", 1)
 			end
 		end
 	end
@@ -1055,15 +1057,15 @@ local function setup(object)
 	if not LotSpace.WaitForMachines(object) then
 		return
 	end
-	local space = LotSpace.Of(object)
-	local lot = { Object = object, Space = space, Sections = {}, Combos = {}, ComboKeys = {}, Center = object:GetPivot().Position }
+	local spaces = { Extractor = LotSpace.OfMachine(object, "Extractor"), Refinery = LotSpace.OfMachine(object, "Refinery") }
+	local lot = { Object = object, Spaces = spaces, Sections = {}, Combos = {}, ComboKeys = {}, Center = object:GetPivot().Position }
 	for slot, section in ipairs(SECTIONS) do
 		local anchor = object:WaitForChild("Section" .. slot, 40)
 		if not anchor then
 			warn("Machine looks need Section" .. slot, "in", object.Name)
 			return
 		end
-		lot.Sections[slot] = { Section = section, Position = space:PointToObjectSpace(anchor.Position), Paint = findPaint(object, slot), Key = "" }
+		lot.Sections[slot] = { Section = section, Position = spaces[Config.GetSlotMachine(slot)]:PointToObjectSpace(anchor.Position), Paint = findPaint(object, slot), Key = "" }
 	end
 	lots[object] = lot
 	update(lot, true)
