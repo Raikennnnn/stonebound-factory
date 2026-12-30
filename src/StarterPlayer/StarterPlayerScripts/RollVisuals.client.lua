@@ -4,16 +4,19 @@
 -- The server (LeverPlatformSystem) only says what happened:
 --   lot "RollStartedAt", "RollSeconds", "RollPlatformsActive"
 --   lot.FloatingRollResults: one "FloatingStone_<number>" per result, with
---   "Center", "Rarity" and, once somebody paid for it, "Bought"
+--   "Center", "Rarity", "StoneId" and, once somebody paid for it, "Bought"
 -- Moving things here keeps them smooth at any frame rate and any ping.
 
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local OreEffects = require(ReplicatedStorage.Shared.OreEffects)
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
+local StoneThemes = require(ReplicatedStorage.Shared.StoneThemes)
 
 local SHUFFLE_STONES = {
 	"Cobble Stone", "Ember Geode", "River Pebble", "Sunstone", "Copper Nodule",
@@ -21,6 +24,7 @@ local SHUFFLE_STONES = {
 }
 local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
 local SPARKLE = "rbxasset://textures/particles/sparkles_main.dds"
+local RING = "rbxasset://textures/particles/explosion01_shockwave_main.dds"
 
 local STONE_HEIGHT = 3.1 -- above the pedestal; LeverPlatformSystem uses the same
 local PULL_ANGLE = math.rad(-58)
@@ -29,6 +33,7 @@ local HOLD_SECONDS = 0.14
 local DROP_HEIGHT = 3.2
 local DROP_SECONDS = 0.26
 local BUY_SECONDS = 0.5
+local EFFECT_DISTANCE = 130 -- further away the ores float without their element
 
 local folder = Instance.new("Folder")
 folder.Name = "RollVisuals"
@@ -84,6 +89,52 @@ local function sparks(position, color, count, speed)
 		Acceleration = Vector3.new(0, -16, 0),
 		Drag = 2,
 	}, count)
+end
+
+-- A soft ring of light that races over the platform.
+local function lightRing(position, color, size)
+	burst(position, {
+		Texture = RING,
+		Color = ColorSequence.new(color),
+		LightEmission = 1,
+		Orientation = Enum.ParticleOrientation.VelocityPerpendicular,
+		Size = NumberSequence.new(1, size),
+		Transparency = NumberSequence.new(0.15, 1),
+		Lifetime = NumberRange.new(0.6),
+		Speed = NumberRange.new(0.01),
+		SpreadAngle = Vector2.zero,
+	}, 1)
+end
+
+-- A pillar of light over the platform when something rare lands.
+local function lightPillar(position, color, tier)
+	local ends = {}
+	for index, height in ipairs({ 0, 14 + tier * 3 }) do
+		ends[index] = Instance.new("Attachment")
+		ends[index].Parent = workspace.Terrain
+		ends[index].WorldPosition = position + Vector3.new(0, height, 0)
+	end
+	-- Several layers, narrow to wide, so the edges are soft.
+	for layer = 1, 6 do
+		local beam = Instance.new("Beam")
+		beam.Attachment0, beam.Attachment1 = ends[1], ends[2]
+		beam.Color = ColorSequence.new(color:Lerp(Color3.new(1, 1, 1), 0.6 - layer * 0.08), color)
+		beam.Transparency = NumberSequence.new(0.8, 1)
+		beam.LightEmission, beam.LightInfluence, beam.FaceCamera, beam.Segments = 1, 0, true, 1
+		beam.Width0, beam.Width1 = layer * 0.85, layer * 0.5
+		beam.Parent = ends[1]
+		TweenService:Create(beam, TweenInfo.new(1.1, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Width0 = 0, Width1 = 0 }):Play()
+	end
+	task.delay(1.2, function()
+		ends[1]:Destroy()
+		ends[2]:Destroy()
+	end)
+end
+
+-- Extra effects only where they are seen, and not on low graphics quality.
+local function wantsEffects(position)
+	return (Players.LocalPlayer:GetAttribute("Quality") or 3) > 1
+		and (workspace.CurrentCamera.CFrame.Position - position).Magnitude < EFFECT_DISTANCE
 end
 
 local function setHidden(model, hidden)
@@ -217,6 +268,9 @@ local function moveShuffle(visuals, number, shuffle, clock)
 		shuffle.ShownAt = elapsed
 		shuffle.NextAt = elapsed + 0.075 + progress ^ 3 * 0.3
 		setHidden(shuffle.Stone, false)
+		if wantsEffects(shuffle.Center) then
+			sparks(shuffle.Center, StoneThemes.Get((string.gsub(shuffle.Stone.Name, " ", ""))).Accent, 3 + math.floor(progress * 5), 9)
+		end
 		if number == 1 then
 			Sounds.At(shuffle.Center, "Tick", 0.5 + progress * 0.5, 1.25 - progress * 0.45)
 		end
@@ -266,6 +320,37 @@ local function placeStone(result, frame, scale)
 	result.Frame = frame
 end
 
+-- The pieces of the ore's element that travel around it.
+local function dropEffect(result)
+	if result.Effect then
+		result.Effect.Destroy()
+		result.Effect = nil
+	end
+end
+
+local function moveEffect(result, position, clock)
+	if clock > (result.CheckAt or 0) then
+		result.CheckAt = clock + 0.5
+		if not wantsEffects(result.Center) then
+			dropEffect(result)
+		elseif not result.Effect then
+			local tier = result.Rarity.Tier
+			result.Effect = OreEffects.Attach(folder, StoneThemes.Get(result.Stone:GetAttribute("StoneId")), {
+				Radius = 2.9, Count = math.clamp(tier + 2, 3, 7), Scale = 0.8 + math.min(tier, 8) * 0.03, Rate = 0.8 + math.min(tier, 8) * 0.08,
+			})
+			for _, object in ipairs(result.Effect.Holder:GetDescendants()) do
+				if object:IsA("ParticleEmitter") then
+					CollectionService:AddTag(object, "Decor")
+				end
+			end
+			result.EffectAt = clock
+		end
+	end
+	if result.Effect then
+		result.Effect.Update(position, clock, TweenService:GetValue(math.min(1, (clock - result.EffectAt) / 0.6), Enum.EasingStyle.Back, Enum.EasingDirection.Out))
+	end
+end
+
 local function addResult(visuals, stone)
 	local number = tonumber(string.match(stone.Name, "^FloatingStone_(%d+)$"))
 	local center = stone:GetAttribute("Center")
@@ -293,12 +378,14 @@ local function addResult(visuals, stone)
 	stone:GetAttributeChangedSignal("Bought"):Connect(function()
 		result.BoughtAt = os.clock()
 		result.From = result.Frame or CFrame.new(center)
+		dropEffect(result)
 		Sounds.At(center, "Whoosh")
 		sparks(center, rarity.Color, 14, 9)
 	end)
 	stone.AncestryChanged:Connect(function()
 		if not stone:IsDescendantOf(workspace) and visuals.Results[stone] then
 			visuals.Results[stone] = nil
+			dropEffect(result)
 			if not result.BoughtAt then
 				dustRing(center, 8, 5) -- skipped or rerolled
 			end
@@ -312,6 +399,12 @@ local function land(visuals, result)
 	local floor = result.Center - Vector3.new(0, STONE_HEIGHT - 0.2, 0)
 	dustRing(floor, 12 + tier * 3, 11 + tier * 1.5)
 	sparks(result.Center, result.Rarity.Color, 8 + tier * 6, 9 + tier * 1.5)
+	if wantsEffects(result.Center) then
+		lightRing(floor + Vector3.new(0, 0.3, 0), result.Rarity.Color, 9 + tier * 1.5)
+		if tier >= 3 then
+			lightPillar(floor, result.Rarity.Color, tier)
+		end
+	end
 	Sounds.At(result.Center, "StoneLand")
 	Sounds.At(result.Center, "Chime", 0.5 + math.min(tier, 6) * 0.1, 0.9 + math.min(tier, 8) * 0.05)
 	if tier >= 3 then
@@ -382,6 +475,9 @@ local function moveResult(visuals, result, clock, dt)
 	-- Spins fast on arrival and slows to a calm turn.
 	result.Turn += dt * (0.55 + 9 * math.exp(-2.6 * age))
 	placeStone(result, CFrame.new(result.Center + Vector3.new(0, height, 0)) * CFrame.Angles(math.rad(9), 0, math.rad(6)) * CFrame.Angles(0, result.Turn, 0))
+	if result.Landed then
+		moveEffect(result, result.Center + Vector3.new(0, height, 0), clock)
+	end
 	local flash = result.Landed and math.exp(-3.5 * (age - DROP_SECONDS)) or 0
 	if result.Light then
 		result.Light.Brightness = 1.1 + flash * (2 + result.Rarity.Tier * 0.6)
