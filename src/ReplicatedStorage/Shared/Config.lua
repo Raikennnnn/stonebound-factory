@@ -125,7 +125,10 @@ Config.Platforms = {
 	{ Id = "Platform6", Name = "Roll Platform 6", Description = "Additional independent result", UnlockCost = 1000000000000, RequiredLevel = 1, MaxRarity = "Aetherbound" },
 }
 
-Config.MaxLuck = 150 -- percent, after every bonus; beyond this only the rarest stones would roll
+Config.MaxLuck = 150 -- percent, after every bonus
+-- Rolls count Luck in full up to From; every percent above it counts as Share,
+-- so the best ores stay rare late in the game (Aetherbound: 1 in 99 at MaxLuck).
+Config.HighLuck = { From = 50, Share = 0.3 }
 
 -- How often a rolled stone has traits. Rarity plays no part: a Common can have
 -- the best traits and an Aetherbound none. Chances grow with (Luck ratio ^ Power).

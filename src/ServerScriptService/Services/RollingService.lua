@@ -34,7 +34,9 @@ local function weightedChoice(entries, getWeight)
 end
 
 local function luckRatio(luck)
-	return (1 + math.max(0, luck) / 100) / (1 + Config.StartingLuck / 100)
+	local high = Config.HighLuck
+	local counted = math.max(0, luck) - math.max(0, luck - high.From) * (1 - high.Share)
+	return (1 + counted / 100) / (1 + Config.StartingLuck / 100)
 end
 
 local function chooseStone(luck, platform)
