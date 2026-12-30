@@ -1,11 +1,12 @@
--- Puts the modeled buildings of the plaza on the map: the shops and the Event
--- Forge. The models are in ServerStorage.Models.Plaza, in their own frame: the
+-- Puts the modeled buildings on the map: the shops, the Event Forge and the
+-- factories. The models are in ServerStorage.Models.Plaza, in their own frame: the
 -- middle of the floor at 0, 0, 0 and the front along -Z.
 --
 -- What a model can contain:
 --   meshes with Move, Pivot, Axis, Speed, Scale, Index: moving pieces, moved by
 --     TransitConveyorVisuals on every client
---   meshes with Cloth: take the color of the shop
+--   meshes with Cloth: take the color of this copy
+--   meshes with Pane: one of three groups of lit windows
 --   "Solid": invisible blocks, the only thing players bump into
 --   "Text...": plates for words
 --   "Marks": attachments named Light and Smoke
@@ -17,6 +18,8 @@ local Fixtures = require(script.Parent.Fixtures)
 local Steampunk = require(script.Parent.Steampunk)
 
 local PlazaModels = {}
+
+local DARK_GLASS = Color3.fromRGB(30, 37, 52)
 
 local function matches(name, patterns)
 	for _, pattern in ipairs(patterns) do
@@ -47,8 +50,11 @@ local function startMoving(piece, home)
 	CollectionService:AddTag(piece, "MapMotion")
 end
 
--- words: { [text plate] = words } for the plates that are the same in all shops
-function PlazaModels.Place(parent, set, home, color, words)
+-- options: Color, Words = { [text plate] = words }, DarkPane = the group of
+-- windows without light, Smoke = { rate, size, speed }
+function PlazaModels.Place(parent, set, home, options)
+	options = options or {}
+	local words, smoke = options.Words, options.Smoke or { 2, 0.7, 1.4 }
 	local models = ServerStorage.Models:FindFirstChild("Plaza")
 	local template = models and models:FindFirstChild(set)
 	if not template then
@@ -58,11 +64,14 @@ function PlazaModels.Place(parent, set, home, color, words)
 	local model = template:Clone()
 	for _, piece in ipairs(model:GetChildren()) do
 		piece.CFrame = home * piece.CFrame
-		if piece:GetAttribute("Cloth") and color then
-			piece.Color = color
+		if piece:GetAttribute("Cloth") and options.Color then
+			piece.Color = options.Color
 		end
 		if piece:GetAttribute("Move") then
 			startMoving(piece, home)
+		end
+		if options.DarkPane and piece:GetAttribute("Pane") == options.DarkPane then
+			piece.Material, piece.Color = Enum.Material.SmoothPlastic, DARK_GLASS
 		end
 		local text = piece:GetAttribute("Words")
 		if text then
@@ -74,7 +83,7 @@ function PlazaModels.Place(parent, set, home, color, words)
 	end
 	for _, mark in ipairs(model.Marks:GetChildren()) do
 		if mark.Name == "Smoke" then
-			Steampunk.Smoke(mark, 2, 0.7, 1.4)
+			Steampunk.Smoke(mark, smoke[1], smoke[2], smoke[3])
 		else
 			CollectionService:AddTag(mark:FindFirstChildOfClass("PointLight"), "Decor")
 		end

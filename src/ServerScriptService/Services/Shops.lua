@@ -30,8 +30,8 @@ local KEEP = { "^eggshop_causeway", "^eggshop_platform" } -- the way to the egg 
 function Shops.Build(map)
 	PlazaModels.Clear(map, OLD, KEEP)
 	for _, shop in ipairs(SHOPS) do
-		PlazaModels.Place(map, "Building", shop.Home, shop.Color, { TextName = shop.Name })
-		PlazaModels.Place(map, shop.Set, shop.Home, shop.Color)
+		PlazaModels.Place(map, "Building", shop.Home, { Color = shop.Color, Words = { TextName = shop.Name } })
+		PlazaModels.Place(map, shop.Set, shop.Home)
 	end
 	PlazaModels.Place(map, "Forge", FORGE)
 end

@@ -1,5 +1,5 @@
 -- The steampunk set pieces around the map: gear work, engine
--- sets, street lamps, and brick factories on the skyline.
+-- sets, street lamps, benches and planters.
 --
 -- Turning pieces get the "MapMotion" tag with Motion "Turn"; clients move
 -- them. Lights and smoke get the tag "Decor", so the GraphicsQuality script
@@ -188,97 +188,6 @@ local function buildStreetLamp(parent, foot, yaw)
 	lamp(source, 32, 1.1)
 end
 
-local BRICKS = { Color3.fromRGB(112, 66, 52), Color3.fromRGB(94, 60, 54), Color3.fromRGB(104, 80, 66), Color3.fromRGB(84, 70, 70) }
-
--- A brick factory for the skyline: lit window bands, a saw-tooth roof, a tank
--- and smoking chimneys. `frame` looks toward the plaza.
-local function buildFactory(parent, frame, width, depth, height, random)
-	local brick = BRICKS[random:NextInteger(1, #BRICKS)]
-	local function part(name, size, offset, look, shape)
-		return Finish.Part(parent, name, size, frame * (typeof(offset) == "CFrame" and offset or CF(offset)), look, shape)
-	end
-	local body = part("FactoryWall", V(width, height, depth), V(0, height / 2, 0), "Block")
-	body.Material, body.Color = Enum.Material.Brick, brick
-	part("FactoryPlinth", V(width + 1.4, 3, depth + 1.4), V(0, 1.5, 0), "Block")
-	part("FactoryCornice", V(width + 1.6, 1, depth + 1.6), V(0, height, 0), "Iron")
-	local bays = math.max(3, math.floor(width / 9))
-	for index = 0, bays do
-		local pier = part("FactoryPier", V(1.3, height, 0.9), V((index / bays - 0.5) * (width - 1.3), height / 2, -depth / 2 - 0.3), "Block")
-		pier.Material, pier.Color = Enum.Material.Brick, brick:Lerp(Color3.new(0, 0, 0), 0.18)
-	end
-	local floors = math.max(2, math.floor((height - 5) / 9))
-	for level = 1, floors do
-		local y = 3 + (level - 0.45) * (height - 5) / floors
-		for bay = 1, bays do
-			local lit = random:NextNumber() < 0.62
-			local pane = part("FactoryWindow", V((width - 2) / bays - 3.2, 4.6, 0.3), V(((bay - 0.5) / bays - 0.5) * (width - 1.3), y, -depth / 2 - 0.1), lit and "Lamp" or "Screen")
-			if lit then
-				pane.Color = Color3.fromRGB(176, 104, 44):Lerp(Color3.fromRGB(120, 74, 38), random:NextNumber())
-			end
-			pane.CastShadow = false
-		end
-		-- One rail across all windows of a floor reads as their glazing bars.
-		part("FactoryBar", V(width - 2, 0.3, 0.4), V(0, y, -depth / 2 - 0.2), "Iron")
-	end
-	local teeth = math.max(2, math.floor(width / 15))
-	for index = 1, teeth do
-		local wedge = Instance.new("WedgePart")
-		wedge.Name = "FactoryRoof"
-		wedge.Size = V(depth, 6, width / teeth)
-		wedge.CFrame = frame * CF(((index - 0.5) / teeth - 0.5) * width, height + 3.4, 0) * angles(0, 90, 0)
-		wedge.Anchored = true
-		Finish.Set(wedge, "Iron")
-		wedge.Parent = parent
-	end
-	-- Chimneys
-	for index = 1, random:NextInteger(1, 2) do
-		local x = (index == 1 and -1 or 1) * width * random:NextNumber(0.2, 0.36)
-		local tall = random:NextNumber(18, 34)
-		local foot = (frame * CF(x, height, depth * 0.2)).Position
-		local stack = Finish.Column(parent, "FactoryStack", 2.2, tall, foot + V(0, tall / 2, 0), "Block")
-		stack.Material, stack.Color = Enum.Material.Brick, brick:Lerp(Color3.new(0, 0, 0), 0.1)
-		Finish.Column(parent, "FactoryStackBand", 2.5, 0.8, foot + V(0, tall * 0.72, 0), "Iron")
-		smoke(Finish.Column(parent, "FactoryStackCap", 2.7, 1.4, foot + V(0, tall, 0), "Copper"), 2.2, 3, 7)
-	end
-	-- Water tank on legs, and pipes down the wall
-	if random:NextNumber() < 0.6 then
-		local tank = frame * CF(width * 0.05, height + 6, -depth * 0.12)
-		for _, corner in ipairs({ V(-2.6, 0, -2.6), V(2.6, 0, -2.6), V(-2.6, 0, 2.6), V(2.6, 0, 2.6) }) do
-			Finish.Part(parent, "TankLeg", V(0.5, 7, 0.5), tank * CF(corner + V(0, 2, 0)), "Iron")
-		end
-		Finish.Column(parent, "Tank", 3.8, 6, (tank * CF(0, 8, 0)).Position, "Wood")
-		Finish.Column(parent, "TankHoop", 3.95, 0.4, (tank * CF(0, 6.6, 0)).Position, "Iron")
-		Finish.Column(parent, "TankHoop", 3.95, 0.4, (tank * CF(0, 9.6, 0)).Position, "Iron")
-		Finish.Column(parent, "TankLid", 4.2, 0.5, (tank * CF(0, 11.2, 0)).Position, "Copper")
-	end
-	local pipeX = width * 0.5 + 0.9
-	Finish.Rod(parent, "FactoryPipe", 0.6, (frame * CF(pipeX, 0, -depth * 0.3)).Position, (frame * CF(pipeX, height * 0.86, -depth * 0.3)).Position, "Copper")
-	if random:NextNumber() < 0.55 then
-		gear(parent, frame * CF(-width * 0.5 + 6, height * 0.7, -depth / 2 - 0.9), 4.6, 0.8, random:NextNumber(0.2, 0.4), "Copper", 6)
-	end
-end
-
-local function buildSkyline(map)
-	local parent = model(map, "Skyline")
-	local random = Random.new(1887)
-	for _, side in ipairs({ 1, -1 }) do
-		for index = -3, 3 do
-			local width, depth, height = random:NextNumber(44, 66), random:NextNumber(20, 27), random:NextNumber(24, 48)
-			local position = CENTER + V(index * 98 + random:NextNumber(-8, 8), -1.6, side * (443 + random:NextNumber(0, 8)))
-			-- Trees that stood here make room.
-			for _, piece in ipairs(map:GetDescendants()) do
-				if piece:IsA("BasePart") and (string.find(piece.Name, "^tree_") or piece.Name == "Bush") then
-					local offset = piece.Position - position
-					if math.abs(offset.X) < width / 2 + 8 and math.abs(offset.Z) < depth / 2 + 10 then
-						piece:Destroy()
-					end
-				end
-			end
-			buildFactory(parent, CFrame.lookAlong(position, V(0, 0, -side)), width, depth, height, random)
-		end
-	end
-end
-
 -- Benches and planters, so the open plaza has places to stop.
 local function furnish(map)
 	local parent = model(map, "PlazaFurniture")
@@ -340,7 +249,6 @@ function Steampunk.Build(map)
 		end
 	end
 	furnish(map)
-	buildSkyline(map)
 end
 
 return Steampunk
