@@ -86,24 +86,19 @@ end
 -- while a building shrinks; Move shifts it afterwards.
 local GROUND = 22.6
 local BUILDINGS = {
-	-- Stone Gallery and Event Forge, closer to the spawn than before
+	-- Stone Gallery, closer to the spawn than before
 	{ Patterns = { "^featured_stone" }, Around = V(-384, GROUND, -98.55) + SHIFT, Factor = 0.45, Move = V(-52, 0, 0) },
 	{ Patterns = { "^spawn_path" }, Around = V(-555.05, GROUND, -98.55) + SHIFT, Factor = 0.6 },
-	{ Patterns = { "^EventPlaza", "^event_" }, Around = V(-726, GROUND, -98.55) + SHIFT, Factor = 0.45, Move = V(30, 0, 0) },
 	-- The rail on the way to the eggs was higher than a player.
 	{ Patterns = { "^eggshop_causeway_rail" }, Around = V(-208, 23.3, -98.55) + SHIFT, Factor = V(1, 0.58, 1) },
-	-- Shops: they keep their front edge, facing the plaza
 	{ Patterns = { "^eggshop_platform_base" }, Around = V(-199, 23.4, -98.55) + SHIFT, Factor = V(0.52, 1, 0.52) },
-	{ Patterns = { "^eggshop_[abdgpv]", "^eggshop_co", "^golden_egg", "^incubator_", "^pedestal_" }, Around = V(-192, GROUND, -98.55) + SHIFT, Factor = 0.42, Skip = "platform_base" },
-	{ Patterns = { "^itemshop_", "^potion_", "^bubbling_", "^mutation_" }, Around = V(-914, GROUND, 9) + SHIFT, Factor = 0.42, Move = V(0, 0, -62) },
-	{ Patterns = { "^exchange_", "^scale_", "^register_", "^bin_", "^icon_" }, Around = V(-914, GROUND, -180) + SHIFT, Factor = 0.42, Move = V(0, 0, 36) },
 }
 local function shrinkLandmarks(map)
 	for _, building in ipairs(BUILDINGS) do
 		local list = {}
 		for _, pattern in ipairs(building.Patterns) do
 			for _, piece in ipairs(pieces(map, pattern)) do
-				if not (building.Skip and string.find(piece.Name, building.Skip)) and not table.find(list, piece) then
+				if not table.find(list, piece) then
 					table.insert(list, piece)
 				end
 			end
@@ -293,49 +288,6 @@ end
 
 ---------------------------------------------------------------------------
 
--- Text on both faces of a thin plate.
-local function write(plate, text, color, height)
-	if not plate then
-		return
-	end
-	local thinX = plate.Size.X < plate.Size.Z and plate.Size.X < plate.Size.Y
-	local flat = plate.Size.Y < plate.Size.X and plate.Size.Y < plate.Size.Z and plate.Size.Y < 0.8
-	local faces = flat and { Enum.NormalId.Top } or thinX and { Enum.NormalId.Left, Enum.NormalId.Right } or { Enum.NormalId.Front, Enum.NormalId.Back }
-	for _, face in ipairs(faces) do
-		local gui = Instance.new("SurfaceGui")
-		gui.Name = "SignText"
-		gui.Face = face
-		gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-		gui.PixelsPerStud = 60
-		gui.LightInfluence = 0.1
-		gui.MaxDistance = 320
-		gui.Parent = plate
-		local label = Instance.new("TextLabel")
-		label.Name = "Label"
-		label.Size = UDim2.fromScale(0.94, height or 0.7)
-		label.Position = UDim2.fromScale(0.5, 0.5)
-		label.AnchorPoint = Vector2.new(0.5, 0.5)
-		label.BackgroundTransparency = 1
-		label.Font = Enum.Font.GothamBlack
-		label.TextScaled = true
-		label.TextColor3 = color
-		label.Text = text
-		label.Parent = gui
-	end
-end
-
-local GOLD, CYAN, PALE = Color3.fromRGB(255, 208, 110), Color3.fromRGB(120, 228, 255), Color3.fromRGB(214, 224, 236)
-
-local function letterSigns(map)
-	local function on(name, text, color, height)
-		write(map:FindFirstChild(name), text, color or GOLD, height)
-	end
-	on("event_board_title_text_plane", "EVENT FORGE", PALE)
-	on("event_board_body_text_plane", "THE FORGE IS WARMING UP", CYAN, 0.4)
-	on("eggshop_coming_soon_text_plane", "COMING SOON", CYAN, 0.5)
-	on("register_readout_text_plane", "CLOSED", CYAN, 0.5)
-end
-
 -- The coloured floor lights become gas light, except at the Event Forge.
 local function calmGlows(map)
 	for _, light in ipairs(map:GetDescendants()) do
@@ -417,7 +369,6 @@ function MapStyle.Apply(map)
 	layJoints(map)
 	carveCliffs(map)
 	growTrees(map)
-	letterSigns(map)
 	squareLamps(map)
 	Steampunk.Build(map)
 	Finish.DropSmallShadows(map)

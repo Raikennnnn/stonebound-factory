@@ -41,6 +41,12 @@ local function ease(alpha, style, direction)
 	return TweenService:GetValue(math.clamp(alpha, 0, 1), style or Enum.EasingStyle.Sine, direction or Enum.EasingDirection.InOut)
 end
 
+-- The shared clock is a huge number, and CFrames keep only seven digits: an
+-- angle that is not brought back to one turn first jumps or stands still.
+local function spin(angle)
+	return CFrame.Angles(0, angle % TAU, 0)
+end
+
 -- Turns a piece around a point.
 local function around(pivot, rotation, base)
 	return CFrame.new(pivot) * rotation * CFrame.new(-pivot) * base
@@ -61,7 +67,9 @@ end
 
 local FORGE_CYCLE = 14
 local FORGE_CHARGE = 4 -- seconds of build-up before the release
-local FORGE_LIFT = Vector3.new(0, 6.5, 0) -- keeps the outer ring clear of its base
+local FORGE_PYLON = Vector3.new(15.98, -5.45, 0) -- from the crystal to the gem of a pylon, before the turn
+
+local FORGE_AXIS = Vector3.new(1, 0.45, 0.3).Unit
 
 -- 0 at rest, rising to 1 at the release, then falling away.
 local function forgePower(now)
@@ -100,23 +108,22 @@ end
 local EMBLEM_STEP = 5
 local poses = {
 	ForgeCrystal = function(entry, now)
-		local lift = (FORGE_LIFT + Y * math.sin(now * 0.9) * 0.9) * entry.Scale
-		return (entry.Base + lift) * CFrame.Angles(0, now * 0.35 + forgeTurn(now) * 1.4, 0)
+		local lift = Y * math.sin(now * 0.9) * 0.9 * entry.Scale
+		return (entry.Base + lift) * spin(now * 0.35 + forgeTurn(now) * 1.4)
 	end,
+	-- Three rings around the crystal, each on its own axis.
 	ForgeInnerRing = function(entry, now)
-		-- A slow wobble, like a coin about to settle.
-		local heading = now * 0.55 + forgeTurn(now) * 1.8
-		local axis = Vector3.new(math.cos(heading), 0, math.sin(heading))
-		local rotation = CFrame.fromAxisAngle(axis, math.rad(17) + math.rad(16) * forgePower(now))
-		return around(entry.Pivot, rotation, entry.Base) + FORGE_LIFT * entry.Scale
+		return around(entry.Pivot, spin(now * 0.55 + forgeTurn(now) * 1.8) * CFrame.Angles(math.sin(now * 0.4) * 0.35, 0, 0), entry.Base)
+	end,
+	ForgeMiddleRing = function(entry, now)
+		return around(entry.Pivot, CFrame.fromAxisAngle(FORGE_AXIS, (now * 0.42 + forgeTurn(now) * 1.5) % TAU), entry.Base)
 	end,
 	ForgeOuterRing = function(entry, now)
-		local rotation = CFrame.Angles(0, -now * 0.4 - forgeTurn(now) * 1.6, 0) * CFrame.Angles(0, 0, math.rad(12))
-		return around(entry.Pivot, rotation, entry.Base) + FORGE_LIFT * entry.Scale
+		return around(entry.Pivot, spin(-now * 0.4 - forgeTurn(now) * 1.6), entry.Base)
 	end,
 	Shard = function(entry, now)
 		local phase = entry.Index * TAU / 3
-		return (entry.Base + Y * (0.6 + math.sin(now * 1.3 + phase) * 0.6) * entry.Scale) * CFrame.Angles(0, now * 0.6 + phase, 0)
+		return (entry.Base + Y * (0.6 + math.sin(now * 1.3 + phase) * 0.6) * entry.Scale) * spin(now * 0.6 + phase)
 	end,
 	Emblem = function(entry, now)
 		-- Rises, turns a quarter and drops back into its frame.
@@ -131,18 +138,6 @@ local poses = {
 	end,
 	EggScanner = function(entry, now)
 		return (entry.Base + Y * math.sin(now * 0.75) * 4.2 * entry.Scale) * CFrame.Angles(math.sin(now * 0.5) * 0.05, 0, math.cos(now * 0.5) * 0.05)
-	end,
-	MutationCore = function(entry, now)
-		return (entry.Base + Y * math.sin(now * 1.1) * 0.5 * entry.Scale) * CFrame.Angles(0.35, now * 0.7, 0)
-	end,
-	MutationRing = function(entry, now)
-		return entry.Base + Y * math.sin(now * 0.9) * 4.4 * entry.Scale
-	end,
-	Gear = function(entry, now)
-		-- Twelve teeth each: the second gear is half a tooth ahead, so they mesh.
-		local first = entry.Index == 1
-		local angle = now * 0.7 * (first and 1 or -1) + (first and 0 or math.rad(15))
-		return around(entry.Pivot, CFrame.Angles(angle, 0, 0), entry.Base)
 	end,
 	-- Clock hands and the gear work of the Steampunk module.
 	Turn = function(entry, now)
@@ -192,7 +187,7 @@ local function makeGem(entry)
 	entry.Core = core
 end
 
-local setups = { Shard = makeGem, MutationCore = makeGem }
+local setups = { Shard = makeGem }
 
 function setups.Featured(entry)
 	local models = ReplicatedStorage:WaitForChild("StoneModels", 30)
@@ -230,7 +225,7 @@ end
 function setups.Tank(entry)
 	local part = entry.Part
 	part.Material = Enum.Material.Neon
-	part.Transparency = 0.25
+	part.Color = part.Color:Lerp(Color3.new(0, 0, 0), 0.45)
 	-- Bubbles start at the bottom and burst before they reach the lid.
 	local bottom = Instance.new("Part")
 	bottom.Size = Vector3.new(4 * entry.Scale, 0.2, 4 * entry.Scale)
@@ -255,13 +250,69 @@ function setups.Vent(entry)
 	})
 end
 
+-- Lightning from the four pylons to the crystal, in short pieces.
+local ARC_PIECES = 5
+local function makeArcs(crystal, middle)
+	local arcs = {}
+	for index = 1, 4 do
+		local from = crystal + CFrame.Angles(0, math.rad(45 + index * 90), 0):VectorToWorldSpace(FORGE_PYLON)
+		local arc = { From = from, To = crystal, Points = {}, Beams = {} }
+		for order = 0, ARC_PIECES - 1 do
+			local point = Instance.new("Attachment")
+			point.Parent = workspace.Terrain
+			point.WorldPosition = from
+			arc.Points[order] = point
+		end
+		arc.Points[ARC_PIECES] = middle
+		for order = 1, ARC_PIECES do
+			local beam = Instance.new("Beam")
+			beam.Attachment0, beam.Attachment1 = arc.Points[order - 1], arc.Points[order]
+			beam.Color = ColorSequence.new(Color3.fromRGB(214, 170, 255))
+			beam.Width0, beam.Width1 = 0.28, 0.28
+			beam.LightEmission, beam.LightInfluence = 1, 0
+			beam.FaceCamera = true
+			beam.Segments = 1
+			beam.Enabled = false
+			beam.Parent = folder
+			arc.Beams[order] = beam
+		end
+		arcs[index] = arc
+	end
+	return arcs
+end
+
+local function moveArcs(entry, now, power)
+	local step = math.floor(now * 14)
+	if step == entry.ArcStep then
+		return
+	end
+	entry.ArcStep = step
+	local low = (player:GetAttribute("Quality") or 3) < 2
+	for _, arc in ipairs(entry.Arcs) do
+		local on = not low and power > 0.12 and math.random() < 0.3 + power * 0.6
+		for order = 1, ARC_PIECES - 1 do
+			if on then
+				local jump = Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * 2.6
+				arc.Points[order].WorldPosition = arc.From:Lerp(arc.To, order / ARC_PIECES) + jump
+			end
+		end
+		for _, beam in ipairs(arc.Beams) do
+			beam.Enabled = on
+		end
+	end
+end
+
 function setups.ForgeCrystal(entry)
 	makeGem(entry)
 	local part = entry.Part
-	entry.Light = part:FindFirstChildWhichIsA("PointLight")
-	entry.LightRest = entry.Light and entry.Light.Brightness or 0
 	local middle = Instance.new("Attachment")
 	middle.Parent = part
+	entry.Light = Instance.new("PointLight")
+	entry.Light.Color = Color3.fromRGB(190, 130, 255)
+	entry.Light.Range = 34
+	entry.Light.Parent = middle
+	entry.LightRest = 1.1
+	entry.Arcs = makeArcs(entry.Pivot, middle)
 	entry.Gather = emitter(middle, {
 		Texture = SPARKLE, Rate = 45, Enabled = false, Lifetime = NumberRange.new(0.8, 1.2), Speed = NumberRange.new(-17 * entry.Scale, -13 * entry.Scale),
 		Shape = Enum.ParticleEmitterShape.Sphere, ShapeStyle = Enum.ParticleEmitterShapeStyle.Surface, LightEmission = 1,
@@ -337,6 +388,7 @@ function ticks.ForgeCrystal(entry, now)
 	if entry.Light then
 		entry.Light.Brightness = entry.LightRest * (0.8 + power * 1.6)
 	end
+	moveArcs(entry, now, power)
 	entry.Hum.PlaybackSpeed = 0.7 + power * 0.45
 	entry.Hum.Volume = 0.14 + power * 0.14
 	local start = FORGE_CYCLE - FORGE_CHARGE
@@ -372,7 +424,7 @@ end
 
 function ticks.Featured(entry, now)
 	if entry.Stone then
-		entry.Stone:PivotTo(CFrame.new(entry.Pivot + Y * (3 + math.sin(now * 0.9 + entry.Index) * 0.35) * entry.Scale) * CFrame.Angles(0, now * 0.45 + entry.Index * 2, 0))
+		entry.Stone:PivotTo(CFrame.new(entry.Pivot + Y * (3 + math.sin(now * 0.9 + entry.Index) * 0.35) * entry.Scale) * spin(now * 0.45 + entry.Index * 2))
 	end
 end
 
@@ -515,7 +567,7 @@ end
 
 local lights = {}
 local function addLight(object)
-	if object:IsA("PointLight") and (object.Name == "MapLifeGlow" or object.Name == "MapAmbientGlow") and object.Parent and object.Parent.Name ~= "event_crystal" then
+	if object:IsA("PointLight") and (object.Name == "MapLifeGlow" or object.Name == "MapAmbientGlow") and object.Parent then
 		local parent = object.Parent
 		lights[object] = { Brightness = object.Brightness, Parent = parent, Phase = parent:IsA("BasePart") and (parent.Position.X + parent.Position.Z) * 0.013 or 0 }
 	end

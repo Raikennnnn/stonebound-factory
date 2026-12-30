@@ -29,9 +29,6 @@ end
 -- The model arrived with solid "glass", which hid everything inside it.
 local GLASS = {
 	chamber_glass = 0.82,
-	mutation_chamber_glass = 0.78,
-	bubbling_tank_shell = 0.7,
-	pedestal_dome = 0.75,
 }
 
 local function eachPiece(name, callback)
@@ -51,16 +48,6 @@ local function makeGlass()
 			piece.CastShadow = false
 		end)
 	end
-	eachPiece("golden_egg", function(piece)
-		piece.Material = Enum.Material.Foil
-		piece.Color = Color3.fromRGB(255, 196, 70)
-		piece.Reflectance = 0.1
-		-- Its lamp was so strong that the whole shop turned one flat yellow.
-		local lamp = piece:FindFirstChildWhichIsA("PointLight")
-		if lamp then
-			lamp.Brightness *= 0.35
-		end
-	end)
 	eachPiece("chamber_spotlight_cone", function(piece)
 		piece.Material = Enum.Material.Neon
 		piece.Transparency = 0.93
@@ -73,52 +60,19 @@ end
 local function tag(piece, motion, pivot, index)
 	piece:SetAttribute("Motion", motion)
 	piece:SetAttribute("Base", piece.CFrame)
-	piece:SetAttribute("Pivot", pivot or piece.Position)
-	piece:SetAttribute("Index", index or 1)
+	piece:SetAttribute("Pivot", pivot)
+	piece:SetAttribute("Index", index)
 	CollectionService:AddTag(piece, "MapMotion")
 end
 
--- Tags every piece whose name starts with `prefix`, using the nearest center.
-local function tagGroups(prefix, centerName, motionOf)
-	local centers = {}
-	eachPiece(centerName, function(piece, index)
-		centers[index] = piece
-	end)
-	for _, piece in ipairs(map:GetChildren()) do
-		if piece:IsA("BasePart") and string.sub(piece.Name, 1, #prefix) == prefix then
-			local best, distance = nil, math.huge
-			for index, center in pairs(centers) do
-				local gap = (center.Position - piece.Position).Magnitude
-				if gap < distance then
-					best, distance = index, gap
-				end
-			end
-			if best then
-				tag(piece, motionOf(centers[best]), centers[best].Position, best)
-			end
-		end
-	end
-end
-
 local function tagMovingPieces()
-	local function one(name, motion, pivotName)
+	local function one(name, motion)
 		eachPiece(name, function(piece, index)
-			local pivot = pivotName and map:FindFirstChild(pivotName)
-			tag(piece, motion, pivot and pivot.Position, index)
+			tag(piece, motion, piece.Position, index)
 		end)
 	end
-	one("event_crystal", "ForgeCrystal")
-	one("event_containment_ring", "ForgeInnerRing", "event_crystal")
-	one("event_gimbal_ring", "ForgeOuterRing", "event_crystal")
-	one("event_pedestal_shard", "Shard")
 	one("featured_stone_preview", "Featured")
 	one("spawn_emblem_diamond", "Emblem")
-	one("golden_egg", "Egg", "incubator_collar")
-	one("golden_egg_band", "Egg", "incubator_collar")
-	one("incubator_energy_ring", "EggScanner")
-	one("mutation_core_crystal", "MutationCore")
-	one("mutation_containment_ring", "MutationRing")
-	one("bubbling_tank_fluid", "Tank")
 	one("vent_glow", "Vent")
 	one("tree_canopy", "Tree")
 	one("waterfall_sheet", "Waterfall")
@@ -126,19 +80,6 @@ local function tagMovingPieces()
 		local pool = map:FindFirstChild(index == 1 and "waterfall_pool" or "waterfall_pool" .. index)
 		sheet:SetAttribute("Toward", pool and pool.Position)
 	end)
-	tagGroups("eggshop_gear_", "eggshop_gear_disc", function()
-		return "Gear"
-	end)
-	-- The exchange scale: the beam tips, the pans hang from its ends.
-	local beam = map:FindFirstChild("scale_beam")
-	if beam then
-		tag(beam, "ScaleBeam")
-		for _, name in ipairs({ "scale_chain", "scale_pan", "scale_sample_stone", "scale_coin_stack" }) do
-			eachPiece(name, function(piece)
-				tag(piece, "ScalePan", beam.Position)
-			end)
-		end
-	end
 end
 
 task.defer(function()
