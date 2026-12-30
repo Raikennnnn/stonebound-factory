@@ -9,6 +9,7 @@ local SellBooth = require(script.Parent.SellBooth)
 local RollStation = require(script.Parent.RollStation)
 local Finish = require(script.Parent.Finish)
 local MachineModels = require(script.Parent.MachineModels)
+local MapPieces = require(script.Parent.MapPieces)
 local WorldBuilder = {}
 
 local EXTRACTOR_SCALE = 3
@@ -422,50 +423,6 @@ local function addLotAtmosphere(plot)
 	plot:SetAttribute("AtmosphereLampCount", lampCount)
 end
 
--- The wall lamps were bigger than a player. Shrinks each around its foot.
-local function slimLamps(plot)
-	local plinths = {}
-	for _, piece in ipairs(plot:GetChildren()) do
-		if piece:IsA("BasePart") and string.find(piece.Name, "^lamp_plinth") then
-			table.insert(plinths, piece.Position - Vector3.new(0, piece.Size.Y / 2, 0))
-		end
-	end
-	for _, piece in ipairs(plot:GetChildren()) do
-		if piece:IsA("BasePart") and (string.find(piece.Name, "^lamp_plinth") or string.find(piece.Name, "^lamp_collar") or string.find(piece.Name, "^lamp_orb")) then
-			for _, base in ipairs(plinths) do
-				local offset = piece.Position - base
-				if (offset * Vector3.new(1, 0, 1)).Magnitude < 1.5 then
-					-- These pieces never move, so they can leave the lot's rig.
-					for _, joint in ipairs(piece:GetChildren()) do
-						if joint:IsA("JointInstance") then
-							joint:Destroy()
-						end
-					end
-					piece.Anchored = true
-					piece.Size *= 0.55
-					piece.CFrame = CFrame.new(base + offset * 0.55) * piece.CFrame.Rotation
-					break
-				end
-			end
-		end
-	end
-	-- Round domes become small square lanterns, on the gate as well.
-	for _, piece in ipairs(plot:GetChildren()) do
-		if piece:IsA("BasePart") and (string.find(piece.Name, "^lamp_collar") or string.find(piece.Name, "^gate_lamp_collar")) then
-			piece:Destroy()
-		end
-	end
-	for _, piece in ipairs(plot:GetChildren()) do
-		if piece:IsA("BasePart") and (string.find(piece.Name, "^lamp_orb") or string.find(piece.Name, "^gate_lamp_orb")) then
-			local gate = string.find(piece.Name, "^gate") ~= nil
-			local drop = gate and 1.1 or 0.55
-			piece.Size *= gate and 0.9 or 1.1
-			piece.CFrame -= Vector3.new(0, drop, 0)
-			Finish.SquareLamp(piece)
-		end
-	end
-end
-
 -- Turns a finished lot, with the poses and directions its pieces remember.
 local function turnLot(plot, center)
 	local turn = LotSpace.Turned(center)
@@ -688,7 +645,7 @@ function WorldBuilder.CreateLot(lotIndex, owner)
 	end
 	spawn.Parent = plot
 
-	slimLamps(plot)
+	MapPieces.LotWalls(plot)
 	SellBooth.Build(plot)
 
 	-- Make every visible piece of the imported lot solid; the machines bring

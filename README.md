@@ -42,7 +42,7 @@ The server decides every roll, price, purchase and sale. Clients only send reque
 | `src/StarterPlayer/StarterPlayerScripts/FactoryVisuals.client.lua` | Stones on the belts, the bins, and the carried crate |
 | `src/StarterPlayer/StarterPlayerScripts/MachineMotion.client.lua`, `MachineLooks.client.lua` | Machine animation, and how ores change the machines |
 
-The 66 ore models, the shapes of the produced stones, the machines with their upgrades, the three shops, the Event Forge and the factories on the skyline were modeled in Blender and are stored in the place (`ServerStorage.Models`, `ReplicatedStorage.StoneShapes`, `ReplicatedStorage.MachineKits`). `MachineModels.lua` puts the machines on each lot, `PlazaModels.lua` puts the other buildings on the map (`Shops.lua`, `Skyline.lua`). The other landmarks are built in code when the server starts (`Landmarks.lua`).
+The 66 ore models, the shapes of the produced stones, the machines with their upgrades, the three shops, the Event Forge, the factories on the skyline and the smaller map pieces (lamps, benches, planters, walls, roll pedestals, pines, cliffs) were modeled in Blender and are stored in the place (`ServerStorage.Models`, `ReplicatedStorage.StoneShapes`, `ReplicatedStorage.MachineKits`). `MachineModels.lua` puts the machines on each lot, `PlazaModels.lua` puts the other buildings on the map (`Shops.lua`, `Skyline.lua`), and `MapPieces.lua` places the smaller pieces. The other landmarks are built in code when the server starts (`Landmarks.lua`).
 
 Progress is saved with a lock for each server, so two servers can't overwrite each other. Studio uses its own storage.
 

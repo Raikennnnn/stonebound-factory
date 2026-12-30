@@ -332,7 +332,11 @@ function setups.Waterfall(entry)
 	if not toward then
 		return
 	end
-	local face = Vector3.new(0, 0, math.sign(toward.Z - part.Position.Z))
+	local face = part.CFrame.LookVector
+	if (toward - part.Position):Dot(face) < 0 then
+		face = -face
+	end
+	local side = Y:Cross(face)
 	local front = part.Position + face * (part.Size.Z / 2 + 0.6)
 	local width, half = part.Size.X, part.Size.Y / 2
 	local streams = 7
@@ -340,11 +344,11 @@ function setups.Waterfall(entry)
 		-- Overlapping ribbons at different speeds, so no seam or loop shows.
 		local x = ((index - 0.5) / streams - 0.5) * width * 0.92
 		local ends = {}
-		for order, height in ipairs({ half - 1, -half + 18 }) do
+		for order, height in ipairs({ half - 1, -half + 2 }) do
 			local point = Instance.new("Attachment")
 			point.Parent = workspace.Terrain
 			-- Beams run along the attachment's X axis.
-			point.WorldCFrame = CFrame.fromMatrix(front + Vector3.new(x, height, 0) + face * (index % 2 * 0.5), -Y, face:Cross(-Y))
+			point.WorldCFrame = CFrame.fromMatrix(front + side * x + Y * height + face * (index % 2 * 0.5), -Y, face:Cross(-Y))
 			ends[order] = point
 		end
 		local beam = Instance.new("Beam")
@@ -364,7 +368,7 @@ function setups.Waterfall(entry)
 	end
 	local mist = Instance.new("Part")
 	mist.Size = Vector3.new(width, 1, 6)
-	mist.Position = Vector3.new(part.Position.X, part.Position.Y - half + 19, front.Z + face.Z * 4)
+	mist.CFrame = CFrame.lookAlong(front - Y * (half - 3) + face * 4, face)
 	mist.Transparency = 1
 	mist.Anchored = true
 	mist.CanCollide, mist.CanTouch, mist.CanQuery = false, false, false

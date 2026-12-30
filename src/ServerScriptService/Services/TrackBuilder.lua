@@ -8,6 +8,7 @@
 -- and arrows from the attributes set at the end.
 
 local Finish = require(script.Parent.Finish)
+local MapPieces = require(script.Parent.MapPieces)
 
 local TrackBuilder = {}
 
@@ -116,7 +117,7 @@ local function buildCrossing(folder, position, away)
 	wedge.Parent = folder
 	for _, side in ipairs({ -1, 1 }) do
 		Finish.Part(folder, "CrossingEdge", V(0.5, 0.75, length + 0.4), frame * CFrame.new(side * (CROSSING / 2 + 0.05), 0.375, -length / 2 + CURB / 2), "Iron")
-		Finish.Lantern(folder, (frame * CFrame.new(side * (CROSSING / 2 + 0.6), 0, -0.2)).Position, 3.6)
+		MapPieces.Place(folder, "Lantern", frame * CFrame.new(side * (CROSSING / 2 + 0.6), 0, -0.2), 0.9)
 	end
 end
 
@@ -142,8 +143,8 @@ local function buildStairs(folder, foot, away)
 			local at = (middle * CFrame.new(0, 1.6, share * long)).Position
 			Finish.Part(folder, "StairBaluster", V(0.28, 2.3, 0.28), CFrame.new(at), "Iron")
 		end
-		Finish.Lantern(folder, (frame * CFrame.new(x, 0, 0.5)).Position, 4)
-		Finish.Lantern(folder, (frame * CFrame.new(x, LOT_TOP - FLOOR, -run - 0.6)).Position, 4)
+		MapPieces.Place(folder, "Lantern", frame * CFrame.new(x, 0, 0.5))
+		MapPieces.Place(folder, "Lantern", frame * CFrame.new(x, LOT_TOP - FLOOR, -run - 0.6))
 	end
 	-- Landing, level with the lot.
 	local landing = 4.5

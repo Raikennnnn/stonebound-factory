@@ -7,6 +7,7 @@
 
 local CollectionService = game:GetService("CollectionService")
 local Finish = require(script.Parent.Finish)
+local MapPieces = require(script.Parent.MapPieces)
 
 local Steampunk = {}
 
@@ -165,55 +166,17 @@ end
 
 -- Two hanging gas lamps on a tall iron post.
 local function buildStreetLamp(parent, foot, yaw)
-	local frame = CF(foot) * angles(0, yaw, 0)
-	local function at(x, y)
-		return (frame * CF(x, y, 0)).Position
-	end
-	Finish.Column(parent, "LampFoot", 1, 0.5, at(0, 0.25), "Block")
-	Finish.Column(parent, "LampFootRing", 0.75, 0.5, at(0, 0.7), "Brass")
-	Finish.Column(parent, "LampPost", 0.27, 11, at(0, 5.5), "Iron")
-	Finish.Column(parent, "LampPostRing", 0.42, 0.3, at(0, 3.4), "Brass")
-	Finish.Column(parent, "LampPostRing", 0.42, 0.3, at(0, 9.6), "Brass")
-	Finish.Rod(parent, "LampArm", 0.14, at(-2.1, 10.6), at(2.1, 10.6), "Copper")
-	Finish.Part(parent, "LampTip", Vector3.one * 0.7, CF(at(0, 11.3)), "Brass", Enum.PartType.Ball)
-	for _, x in ipairs({ -2.1, 2.1 }) do
-		Finish.Rod(parent, "LampBrace", 0.09, at(x * 0.15, 9.4), at(x * 0.75, 10.5), "Copper")
-		Finish.Column(parent, "LampHood", 0.72, 0.24, at(x, 10.1), "Copper")
-		Finish.Part(parent, "LampGlass", V(0.72, 1, 0.72), CF(at(x, 9.5)), "Lamp")
-		Finish.Column(parent, "LampBase", 0.45, 0.2, at(x, 8.92), "Brass")
-	end
-	local source = Finish.Part(parent, "LampSource", Vector3.one * 0.2, CF(at(0, 9.4)), "Lamp")
-	source.Transparency = 1
-	source.CanCollide = false
-	lamp(source, 32, 1.1)
+	MapPieces.Place(parent, "Lamp", CF(foot) * angles(0, yaw, 0))
 end
 
 -- Benches and planters, so the open plaza has places to stop.
 local function furnish(map)
 	local parent = model(map, "PlazaFurniture")
 	local function bench(position, yaw)
-		local frame = CF(position) * angles(0, yaw, 0)
-		for index = 0, 2 do
-			Finish.Part(parent, "BenchSeat", V(6, 0.2, 0.52), frame * CF(0, 1.7, -0.6 + index * 0.6), "Wood")
-		end
-		for index = 0, 1 do
-			Finish.Part(parent, "BenchBack", V(6, 0.5, 0.18), frame * CF(0, 2.5 + index * 0.7, 1.05 + index * 0.12) * angles(-10, 0, 0), "Wood")
-		end
-		for _, x in ipairs({ -2.5, 2.5 }) do
-			Finish.Part(parent, "BenchLeg", V(0.3, 1.6, 1.8), frame * CF(x, 0.8, 0), "Iron")
-			Finish.Part(parent, "BenchArm", V(0.26, 2, 0.3), frame * CF(x, 2.5, 1.2), "Iron")
-			Finish.Part(parent, "BenchRest", V(0.34, 0.2, 1.7), frame * CF(x, 2.6, 0.2), "Copper")
-		end
+		MapPieces.Place(parent, "Bench", CF(position) * angles(0, yaw, 0))
 	end
 	local function planter(position, size)
-		Finish.Part(parent, "Planter", V(size, 1.7, size), CF(position + V(0, 0.85, 0)), "Block")
-		Finish.Part(parent, "PlanterRim", V(size + 0.4, 0.3, size + 0.4), CF(position + V(0, 1.75, 0)), "Copper")
-		Finish.Part(parent, "PlanterSoil", V(size - 0.5, 0.2, size - 0.5), CF(position + V(0, 1.85, 0)), "Wood").Material = Enum.Material.Ground
-		for index, spot in ipairs({ V(-0.22, 0, -0.18), V(0.24, 0, 0.1), V(-0.04, 0.12, 0.25) }) do
-			local bush = Finish.Part(parent, "PlanterBush", Vector3.one * size * (0.5 + index * 0.04), CF(position + V(spot.X * size, 2.3 + spot.Y * size, spot.Z * size)), "Leaves", Enum.PartType.Ball)
-			bush.Color = bush.Color:Lerp(Color3.fromRGB(130, 160, 80), index * 0.08)
-			bush.CanCollide = false
-		end
+		MapPieces.Place(parent, "Planter", CF(position) * angles(0, position.X * 40, 0), size / 5)
 	end
 	-- The shop terrace: an engine in the middle, seats beside the shops
 	buildEngine(map, V(-934, FLOOR, -98.55) + SHIFT, 90)

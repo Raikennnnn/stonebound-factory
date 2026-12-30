@@ -6,6 +6,7 @@ local Lighting = game:GetService("Lighting")
 local ServerStorage = game:GetService("ServerStorage")
 
 local Finish = require(script.Parent.Finish)
+local MapPieces = require(script.Parent.MapPieces)
 local TrackBuilder = require(script.Parent.TrackBuilder)
 local Steampunk = require(script.Parent.Steampunk)
 local Landmarks = require(script.Parent.Landmarks)
@@ -17,6 +18,7 @@ local MapStyle = {}
 
 local V = Vector3.new
 local SHIFT = MapPlace.Shift
+local LAND = 20.7 -- the grass around the lots
 
 local function stemOf(name)
 	return (string.gsub(name, "%d+$", ""))
@@ -78,7 +80,8 @@ local function slimRails(map)
 		end
 	end
 	for _, pylon in ipairs(pieces(map, "^lot_corner_pylon")) do
-		scaleAround({ pylon }, pylon.Position - V(0, pylon.Size.Y / 2, 0), V(0.5, 0.75, 0.5))
+		MapPieces.Place(map, "Pier", CFrame.new(pylon.Position - V(0, pylon.Size.Y / 2, 0)))
+		pylon:Destroy()
 	end
 end
 
@@ -142,13 +145,11 @@ local function shrinkLandmarks(map)
 		end
 		scaleAround(near, middle * V(1, 0, 1) + V(0, GROUND + 0.4, 0), V(0.5, 0.7, 0.5))
 	end
-	for _, trunk in ipairs(pieces(map, "^tree_trunk")) do
-		trunk.Size *= V(0.55, 1, 0.55)
-	end
 end
 
 -- Runs last, when every lamp has its final size and place.
 local function squareLamps(map)
+	MapPieces.RailLamps(map)
 	for _, piece in ipairs(map:GetChildren()) do
 		local stem = stemOf(piece.Name)
 		if piece:IsA("BasePart") and (string.find(stem, "_lamp_orb$") or string.find(stem, "_lamp$")) then
@@ -206,80 +207,114 @@ local function rockTemplate()
 	return rock
 end
 
-local function placeRock(template, parent, size, frame, shade)
-	local rock = template:Clone()
-	rock.Name = "Crag"
-	rock.Size = size
-	rock.CFrame = frame
-	rock.Color = Finish.Looks.Rock.Color:Lerp(Color3.new(0, 0, 0), shade)
-	rock.Parent = parent
-	return rock
+-- The waterfalls stood sideways between two boxes, with their pools under the
+-- grass. Now each one falls toward the plaza, between crags.
+local FALLS_X, FALL = 512, V(37, 62, 6) -- from the middle of the plaza; the size of the water
+local function setFalls(map, folder, random)
+	for _, box in ipairs(pieces(map, "^waterfall_shoulder")) do
+		box:Destroy()
+	end
+	for _, sheet in ipairs(pieces(map, "^waterfall_sheet")) do
+		local number = string.match(sheet.Name, "%d*$")
+		local side = math.sign(sheet.Position.X - MapPlace.Middle.X)
+		local toPlaza = V(-side, 0, 0)
+		local foot = V(MapPlace.Middle.X + side * FALLS_X, LAND, sheet.Position.Z)
+		sheet.Size = FALL
+		sheet.CFrame = CFrame.lookAlong(foot + V(0, FALL.Y / 2, 0), toPlaza)
+		for name, height in pairs({ waterfall_pool = 0.4, waterfall_pool_rim = 0.1 }) do
+			local pool = map:FindFirstChild(name .. number)
+			if pool then
+				local wide = name == "waterfall_pool" and 46 or 52
+				pool.Size = V(wide, pool.Size.Y, wide)
+				pool.CFrame = CFrame.new(foot + toPlaza * 24 + V(0, height, 0))
+			end
+		end
+		for _, spot in ipairs({ { -37, 1, 0.92 }, { 37, 1, 0.84 }, { 0, -28, 1 } }) do
+			local base = foot + V(0, 0, spot[1]) + toPlaza * spot[2]
+			MapPieces.Place(folder, "Shoulder", CFrame.lookAlong(base, toPlaza) * CFrame.Angles(0, random:NextNumber(-0.12, 0.12), 0), V(0.9, spot[3], 0.9))
+		end
+	end
 end
 
--- Every cliff was one big box. Now it is a small group of crags.
-local function carveCliffs(map)
-	local template = rockTemplate()
-	if not template then
-		return
+local function besideFalls(map, position)
+	for _, sheet in ipairs(pieces(map, "^waterfall_sheet")) do
+		local offset = position - sheet.Position
+		if math.abs(offset.X) < 75 and math.abs(offset.Z) < 66 then
+			return true
+		end
 	end
+	return false
+end
+
+-- Every cliff was one big box. Now it is one of three groups of crags, looking
+-- at the plaza, and as high as the box was.
+local function carveCliffs(map)
 	local random = Random.new(66)
 	local folder = Instance.new("Model")
 	folder.Name = "Cliffs"
-	for _, box in ipairs(pieces(map, "^cliff_rock")) do
-		local base = box.Position - V(0, box.Size.Y / 2, 0)
-		local width = math.max(box.Size.X, box.Size.Z)
-		local toward = (MapPlace.Middle - base) * V(1, 0, 1)
-		local side = toward.Unit:Cross(Vector3.yAxis)
-		for index, spot in ipairs({ { 0, 0, 1, 1.12 }, { -0.36, 0.1, 0.7, 0.8 }, { 0.38, 0.06, 0.62, 0.66 }, { 0.08, 0.3, 0.42, 0.34 } }) do
-			local size = V(width * spot[3] * random:NextNumber(0.9, 1.1), box.Size.Y * spot[4] * random:NextNumber(0.92, 1.12), width * spot[3] * random:NextNumber(0.85, 1.05))
-			local at = base + side * width * spot[1] + toward.Unit * width * spot[2] + V(0, size.Y * 0.42, 0)
-			placeRock(template, folder, size, CFrame.new(at) * CFrame.Angles(0, random:NextNumber(0, 6.28), 0) * CFrame.Angles(random:NextNumber(-0.12, 0.12), 0, random:NextNumber(-0.12, 0.12)), random:NextNumber(0, 0.22) + index * 0.02)
+	local sets = { "CragA", "CragB", "CragC" }
+	for index, box in ipairs(pieces(map, "^cliff_rock")) do
+		local offset = (MapPlace.Middle - box.Position) * V(1, 0, 1)
+		-- Straight ahead along the sides of the map, diagonal in its corners.
+		local facing = offset
+		if math.abs(offset.X) > math.abs(offset.Z) * 1.3 then
+			facing = V(offset.X, 0, 0)
+		elseif math.abs(offset.Z) > math.abs(offset.X) * 1.3 then
+			facing = V(0, 0, offset.Z)
 		end
-		box:Destroy()
-	end
-	for _, box in ipairs(pieces(map, "^waterfall_shoulder")) do
-		local base = box.Position - V(0, box.Size.Y / 2, 0)
-		for index, spot in ipairs({ { 1.25, 1.1 }, { 0.8, 0.72 } }) do
-			local size = V(box.Size.X * spot[1], box.Size.Y * spot[2], box.Size.Z * spot[1])
-			placeRock(template, folder, size, CFrame.new(base + V(0, size.Y * 0.42, (index - 1) * 14 * math.sign(MapPlace.Middle.Z - base.Z))) * CFrame.Angles(0, random:NextNumber(0, 6.28), 0), random:NextNumber(0.05, 0.2))
+		local base = V(box.Position.X, LAND, box.Position.Z)
+		local tall = math.max(box.Position.Y + box.Size.Y / 2 - LAND, 34) * random:NextNumber(1.1, 1.35)
+		local wide = math.max(box.Size.X, box.Size.Z) * random:NextNumber(1.12, 1.28)
+		local scale = V(wide / 108, tall / 99, math.clamp(wide / 108, 0.9, 1.2))
+		local model = MapPieces.Place(folder, sets[(index + random:NextInteger(0, 1)) % 3 + 1], CFrame.lookAlong(base, facing) * CFrame.Angles(0, random:NextNumber(-0.14, 0.14), 0), scale)
+		if model then
+			local shade = random:NextNumber(0, 0.2)
+			for _, piece in ipairs(model:GetChildren()) do
+				if piece.Name == "Plaza_Cliff" then
+					piece.Color = piece.Color:Lerp(Color3.new(0, 0, 0), shade)
+				elseif piece.Name == "Plaza_Aether" then
+					-- As calm as the other crystals on the land
+					Finish.Set(piece, "Cyan")
+				end
+			end
+			box:Destroy()
 		end
-		box:Destroy()
 	end
+	setFalls(map, folder, random)
 	folder.Parent = map
 end
 
--- Three tiers instead of one cone, and bushes around the feet.
+-- Modeled pines where the first map had a cone on a post, and bushes around them.
 local function growTrees(map)
 	local template = rockTemplate()
 	local random = Random.new(12)
 	local folder = Instance.new("Model")
 	folder.Name = "Greenery"
-	for _, canopy in ipairs(pieces(map, "^tree_canopy")) do
-		local size = canopy.Size
-		local shade = random:NextNumber(0, 0.22)
-		canopy.Size = size * V(0.8, 0.8, 0.8)
-		canopy.Color = canopy.Color:Lerp(Color3.new(0, 0, 0), shade)
-		for index, tier in ipairs({ { 0.62, 0.36 }, { 0.42, 0.68 } }) do
-			local top = canopy:Clone()
-			top:ClearAllChildren()
-			top.Name = "tree_canopy_tier"
-			top.Size = size * V(tier[1], 0.62, tier[1])
-			top.CFrame = canopy.CFrame + V(0, size.Y * tier[2], 0)
-			top.Color = canopy.Color:Lerp(Color3.fromRGB(140, 170, 90), index * 0.07)
-			top.CanCollide = false
-			top.Parent = folder
+	local spots = {}
+	for _, trunk in ipairs(pieces(map, "^tree_trunk")) do
+		if not besideFalls(map, trunk.Position) then
+			table.insert(spots, { Foot = trunk.Position - V(0, trunk.Size.Y / 2, 0), Tall = trunk.Size.Y })
 		end
+	end
+	for _, piece in ipairs(pieces(map, "^tree_")) do
+		piece:Destroy()
+	end
+	for _, spot in ipairs(spots) do
+		MapPieces.Pine(map, spot.Foot, 30 + spot.Tall * random:NextNumber(0.75, 1), random)
 		if template then
 			for _ = 1, 2 do
 				local angle, far = random:NextNumber(0, 6.28), random:NextNumber(5, 13)
-				local foot = canopy.Position + V(math.cos(angle) * far, 0, math.sin(angle) * far)
-				local hit = workspace:Raycast(foot + V(0, 40, 0), V(0, -140, 0))
+				local foot = spot.Foot + V(math.cos(angle) * far, 0, math.sin(angle) * far)
+				local hit = workspace:Raycast(foot + V(0, 60, 0), V(0, -120, 0))
 				if hit and hit.Material == Enum.Material.Grass then
 					local s = random:NextNumber(3, 6)
-					local bush = placeRock(template, folder, V(s, s * 0.8, s), CFrame.new(hit.Position + V(0, s * 0.25, 0)) * CFrame.Angles(0, angle, 0), 0)
+					local bush = template:Clone()
 					bush.Name = "Bush"
+					bush.Size = V(s, s * 0.8, s)
+					bush.CFrame = CFrame.new(hit.Position + V(0, s * 0.25, 0)) * CFrame.Angles(0, angle, 0)
 					Finish.Set(bush, "Leaves")
 					bush.Color = bush.Color:Lerp(Color3.fromRGB(150, 180, 80), random:NextNumber(0, 0.25))
+					bush.Parent = folder
 				end
 			end
 		end

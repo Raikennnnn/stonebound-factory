@@ -2,7 +2,6 @@
 -- and wood instead of one flat paint. FinishList says what each piece was
 -- meant to be; this module says what that looks like.
 
-local CollectionService = game:GetService("CollectionService")
 local FinishList = require(script.Parent.FinishList)
 
 local Finish = {}
@@ -142,25 +141,6 @@ function Finish.SquareLamp(orb)
 		end
 	end
 	orb:Destroy()
-	return glass
-end
-
--- A slim post with a small lantern, used all over the map.
-function Finish.Lantern(parent, base, height)
-	Finish.Part(parent, "LanternFoot", Vector3.new(1.1, 0.5, 1.1), CFrame.new(base + Vector3.new(0, 0.25, 0)), "Block")
-	Finish.Part(parent, "LanternPost", Vector3.new(0.42, height, 0.42), CFrame.new(base + Vector3.new(0, height / 2, 0)), "Iron")
-	Finish.Part(parent, "LanternBand", Vector3.new(0.62, 0.16, 0.62), CFrame.new(base + Vector3.new(0, height * 0.72, 0)), "Brass")
-	local top = base + Vector3.new(0, height, 0)
-	Finish.Part(parent, "LanternDish", Vector3.new(0.95, 0.16, 0.95), CFrame.new(top), "Brass")
-	local glass = Finish.Part(parent, "LanternGlass", Vector3.new(0.6, 0.8, 0.6), CFrame.new(top + Vector3.new(0, 0.48, 0)), "Lamp")
-	Finish.Part(parent, "LanternCap", Vector3.new(0.95, 0.2, 0.95), CFrame.new(top + Vector3.new(0, 0.98, 0)), "Brass")
-	Finish.Part(parent, "LanternTip", Vector3.new(0.4, 0.24, 0.4), CFrame.new(top + Vector3.new(0, 1.2, 0)), "Brass")
-	local light = Instance.new("PointLight")
-	light.Color = Color3.fromRGB(255, 190, 110)
-	light.Range = 15
-	light.Brightness = 0.8
-	light.Parent = glass
-	CollectionService:AddTag(light, "Decor")
 	return glass
 end
 

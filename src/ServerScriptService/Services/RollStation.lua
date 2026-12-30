@@ -5,6 +5,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Finish = require(script.Parent.Finish)
+local MapPieces = require(script.Parent.MapPieces)
 
 local RollStation = {}
 
@@ -19,12 +20,6 @@ local function commas(value)
 	return text
 end
 
--- Pieces with a "Glow" attribute light up when the platform is active.
-local function glow(part, strength)
-	part:SetAttribute("Glow", strength or 1)
-	return part
-end
-
 local function buildPedestal(parent, number, floor)
 	local model = Instance.new("Model")
 	model.Name = "RollPlatform" .. number
@@ -32,27 +27,19 @@ local function buildPedestal(parent, number, floor)
 	model:SetAttribute("PlatformNumber", number)
 	model:SetAttribute("Unlocked", number == 1)
 
-	Finish.Column(model, "Step", 4.6, 0.3, floor + V(0, 0.15, 0), "Dark")
-	Finish.Column(model, "StepTrim", 4.05, 0.12, floor + V(0, 0.36, 0), "Brass")
-	Finish.Column(model, "StepUpper", 3.9, 0.34, floor + V(0, 0.47, 0), "Stone")
-	-- A waisted stem carries the dish.
-	Finish.Column(model, "StemFoot", 2.3, 0.3, floor + V(0, 0.79, 0), "Brass")
-	Finish.Column(model, "Stem", 1.55, 1, floor + V(0, 1.3, 0), "Iron")
-	Finish.Column(model, "StemRing", 1.8, 0.16, floor + V(0, 1.3, 0), "Copper")
-	Finish.Column(model, "Cup", 2.35, 0.3, floor + V(0, 1.85, 0), "Iron")
-	Finish.Column(model, "Dish", 2.95, 0.34, floor + V(0, 2.12, 0), "Brass")
-	glow(Finish.Column(model, "DishRing", 2.62, 0.06, floor + V(0, 2.3, 0), "Cyan"))
-	Finish.Column(model, "DishInner", 2.4, 0.08, floor + V(0, 2.31, 0), "Dark")
-	glow(Finish.Column(model, "DishCore", 1.15, 0.05, floor + V(0, 2.36, 0), "Cyan"), 0.6)
-
-	-- Four slim claws around the stone.
-	for index = 0, 3 do
-		local turn = CFrame.new(floor) * CFrame.Angles(0, math.rad(45 + index * 90), 0)
-		Finish.Part(model, "ClawFoot", V(0.5, 0.34, 0.7), turn * CFrame.new(0, 2.38, -2.75), "Iron")
-		Finish.Part(model, "ClawLower", V(0.26, 1.2, 0.3), turn * CFrame.new(0, 2.95, -2.98) * CFrame.Angles(math.rad(-16), 0, 0), "Brass")
-		Finish.Part(model, "ClawUpper", V(0.22, 0.85, 0.24), turn * CFrame.new(0, 3.86, -2.93) * CFrame.Angles(math.rad(24), 0, 0), "Brass")
-		glow(Finish.Part(model, "ClawTip", Vector3.one * 0.26, turn * CFrame.new(0, 4.3, -2.73) * CFrame.Angles(0.78, 0.6, 0), "Cyan"))
-		Finish.Column(model, "Bolt", 0.2, 0.12, (turn * CFrame.new(0, 0.35, -4.28)).Position, "Brass")
+	-- Pieces with a "Glow" attribute light up when the platform is active.
+	local pedestal = MapPieces.Place(nil, "Pedestal", CFrame.new(floor))
+	if pedestal then
+		for _, piece in ipairs(pedestal:GetChildren()) do
+			local group = string.match(piece.Name, "^Glow(%d)")
+			if group then
+				piece:SetAttribute("Glow", group == "1" and 1 or 0.6)
+			end
+			piece.Parent = model
+		end
+	end
+	for name, size in pairs({ StepSolid = { 4.6, 0.5 }, DishSolid = { 2.9, 2.3 } }) do
+		Finish.Column(model, name, size[1], size[2], floor + V(0, size[2] / 2, 0), "Dark").Transparency = 1
 	end
 
 	-- Rolled stones float above this part, and scripts look for it by name.
