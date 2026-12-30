@@ -18,7 +18,7 @@ A steampunk factory game for Roblox built around rolling for rare ores. Pull the
 
 ## What's in it
 
-- **66 ores in 11 rarities**, from Cobble Stone (about 1 in 6) to Stonebound Prime (about 1 in 200,000 before Luck). Each roll shows its real odds.
+- **66 ores in 11 rarities**, from Cobble Stone (about 1 in 6) to Stonebound Prime (about 1 in 200,000 before Luck). Each roll shows how rare it is before Luck, with its mutation and traits counted.
 - **Ten 3D roll cutscenes**, including a meteor strike, a dig, a geyser and a storm. They play for new stones, Epic or better, and special traits. Players can change this in the settings.
 - **A fixed power for every ore**, from x1.25 stone value (Cobble Stone) to x150,000 (Stonebound Prime). Some elements combine: fire and ice make Steamstorm Stones, which are worth more. Every stone keeps the ores that made it, with its own name, color and surface.
 - **Machines that take on their ores.** Each of the 66 changes the material, shape and aura of its part of the machine.

@@ -12,7 +12,6 @@ function RollingService.Init(dataService)
 	PlayerDataService = dataService
 end
 
--- Returns the chosen entry and the exact chance it had.
 local function weightedChoice(entries, getWeight)
 	local total = 0
 	for index, entry in ipairs(entries) do
@@ -20,7 +19,7 @@ local function weightedChoice(entries, getWeight)
 		total += weight
 	end
 	if total <= 0 then
-		return entries[1], 1
+		return entries[1]
 	end
 	local roll = rng:NextNumber(0, total)
 	local cursor = 0
@@ -28,10 +27,10 @@ local function weightedChoice(entries, getWeight)
 		local weight = math.max(0, getWeight(entry, index) or 0)
 		cursor += weight
 		if weight > 0 and roll <= cursor then
-			return entry, weight / total
+			return entry
 		end
 	end
-	return entries[#entries], math.max(0, getWeight(entries[#entries], #entries) or 0) / total
+	return entries[#entries]
 end
 
 local function luckRatio(luck)
@@ -96,7 +95,7 @@ local function makeSpecial(special)
 	}
 end
 
--- A special trait and the exact chance of getting it, or nil.
+-- A special trait, or nil.
 local function rollSpecialTrait(luck)
 	local rule = Config.TraitRolls.Special
 	local ratio = luckRatio(luck)
@@ -104,10 +103,10 @@ local function rollSpecialTrait(luck)
 	if rng:NextNumber() >= chance then
 		return nil
 	end
-	local special, share = weightedChoice(Config.SpecialTraits, function(entry)
+	local special = weightedChoice(Config.SpecialTraits, function(entry)
 		return Config.SpecialClasses[entry.Class].Weight * (entry.Class == "Godlike" and ratio ^ 2 or 1)
 	end)
-	return makeSpecial(special), chance * share
+	return makeSpecial(special)
 end
 
 local function formatTraitValue(traitId, value)
@@ -229,9 +228,7 @@ local function tutorialResult(platformNumber)
 	}
 end
 
--- odds: "1 in N" for this stone, mutation and special trait, at the luck it was
--- rolled with. Normal traits are not counted.
-local function makeResult(base, mutation, traits, odds)
+local function makeResult(base, mutation, traits)
 	local displayName = mutation.Name == "None" and base.Name or string.format("%s %s", mutation.Name, base.Name)
 	return {
 		Id = base.Id,
@@ -244,7 +241,7 @@ local function makeResult(base, mutation, traits, odds)
 		BasePrice = base.BasePrice,
 		Price = calculatePrice(base.BasePrice, mutation, traits),
 		PreferredAssignment = preferredAssignment(traits),
-		Odds = odds,
+		Odds = Config.GetRollOdds(base.Id, mutation.Name, traits),
 		IsTutorial = false,
 	}
 end
@@ -257,7 +254,7 @@ function RollingService.Build(stoneId, mutationName, traitIds)
 		local special = Config.GetSpecialTrait(traitIds[index])
 		table.insert(traits, special and makeSpecial(special) or makeTrait(traitIds[index], Config.TraitClasses[#Config.TraitClasses], mutation))
 	end
-	return makeResult(base, mutation, traits, 1e4 / (base.Chance * mutation.Weight))
+	return makeResult(base, mutation, traits)
 end
 
 -- The next pull shows these results, one on each platform.
@@ -268,10 +265,10 @@ end
 local function randomResult(player, platformNumber)
 	local luck = PlayerDataService.GetPlayerLuck(player)
 	local platform = Config.GetPlatform(platformNumber) or Config.Platforms[1]
-	local base, stoneChance = chooseStone(luck, platform)
-	local mutation, mutationChance = chooseMutation(luck)
+	local base = chooseStone(luck, platform)
+	local mutation = chooseMutation(luck)
 	local traits = {}
-	local special, specialChance = rollSpecialTrait(luck)
+	local special = rollSpecialTrait(luck)
 	if special then
 		table.insert(traits, special)
 	end
@@ -283,7 +280,7 @@ local function randomResult(player, platformNumber)
 		local class = chooseTraitClass(luck)
 		table.insert(traits, makeTrait(traitId, class, mutation))
 	end
-	local result = makeResult(base, mutation, traits, 1 / math.max(stoneChance * mutationChance * (specialChance or 1), 1e-15))
+	local result = makeResult(base, mutation, traits)
 	result.PlatformNumber = platformNumber
 	return result
 end

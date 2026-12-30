@@ -129,7 +129,7 @@ end
 -- Saving. Only plain numbers, strings and tables leave this section.
 ---------------------------------------------------------------------------
 
-local SAVE_VERSION = 2 -- 2: separate slots for each machine
+local SAVE_VERSION = 3 -- 2: separate slots for each machine, 3: odds of ores at the starting Luck
 local SAVED_FIELDS = {
 	"Credits", "LuckLevel", "Ore", "Shards", "Refits", "PlatformCount", "NextStoneUid",
 	"TutorialStage", "TutorialComplete", "StarterStonePurchased", "StarterStoneEquipped", "TutorialGoldProduced",
@@ -200,6 +200,9 @@ function PlayerDataService.Import(player, data)
 		for _, saved in ipairs(list) do
 			local stone = copyPlain(saved)
 			if Config.GetStone(stone.Id) then
+				if stone.Odds and (tonumber(data.Version) or 1) < 3 then
+					stone.Odds = Config.GetRollOdds(stone.Id, stone.Mutation, stone.Traits)
+				end
 				table.insert(profile.Inventory, stone)
 				owned[stone.Uid] = true
 			else

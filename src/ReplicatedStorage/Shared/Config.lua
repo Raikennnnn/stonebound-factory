@@ -358,6 +358,110 @@ function Config.GetComboBonus(combo)
 	return combo.Effect == "Resonance" and Config.ComboBonus.Pure or Config.ComboBonus.Pair
 end
 
+-- How rare a roll is: "1 in N", always at the starting Luck, so the same ore
+-- shows the same number to everybody. Counts the ore, its mutation, its special
+-- trait, and the chance of normal traits this good or better: a plain ore keeps
+-- its own number, and every extra or better trait makes it grow.
+local function share(list, key, wanted)
+	local total, own = 0, 0
+	for _, entry in ipairs(list) do
+		total += entry[key]
+		if entry == wanted then
+			own = entry[key]
+		end
+	end
+	return own / total
+end
+
+-- ranks: the classes of the normal traits as numbers, best first.
+local function normalTraitChance(ranks, room)
+	if #ranks == 0 then
+		return 1
+	end
+	local rules = Config.TraitRolls
+	local any, second, third = rules.Any.Chance, rules.Second.Chance, rules.Third.Chance
+	local counts = { any * (1 - second), any * second * (1 - third), any * second * third }
+	if room == 2 then
+		counts[2] += counts[3] -- a special trait has taken the third row
+	end
+	-- All ways to get a number of traits; those as good in every place count.
+	local function asGood(left, got, chance)
+		if left == 0 then
+			local sorted = table.clone(got)
+			table.sort(sorted, function(a, b)
+				return a > b
+			end)
+			for place, rank in ipairs(ranks) do
+				if sorted[place] < rank then
+					return 0
+				end
+			end
+			return chance
+		end
+		local sum = 0
+		for rank, class in ipairs(Config.TraitClasses) do
+			got[left] = rank
+			sum += asGood(left - 1, got, chance * share(Config.TraitClasses, "Weight", class))
+		end
+		return sum
+	end
+	local result = 0
+	for count = #ranks, room do
+		result += counts[count] * asGood(count, {}, 1)
+	end
+	return result
+end
+
+function Config.GetRollOdds(id, mutationName, traits)
+	local ore = stoneById[id]
+	if not ore then
+		return nil
+	end
+	local chance = share(Config.Stones, "Chance", ore) * share(Config.Mutations, "Weight", Config.GetMutation(mutationName))
+	local ranks, room = {}, 3
+	for _, trait in ipairs(traits or {}) do
+		local special = specialById[trait.Name]
+		if special then
+			local total = 0
+			for _, entry in ipairs(Config.SpecialTraits) do
+				total += Config.SpecialClasses[entry.Class].Weight
+			end
+			chance *= Config.TraitRolls.Special.Chance * Config.SpecialClasses[special.Class].Weight / total
+			room = 2
+		else
+			table.insert(ranks, Config.GetTraitClass(trait) or 1)
+		end
+	end
+	while #ranks > room do
+		table.remove(ranks)
+	end
+	table.sort(ranks, function(a, b)
+		return a > b
+	end)
+	return 1 / (chance * normalTraitChance(ranks, room))
+end
+
+-- "Good + Basic traits": the kinds of the normal traits, nil without any.
+function Config.TraitKindsText(traits)
+	local kinds = {}
+	for _, trait in ipairs(traits or {}) do
+		if Config.GetTraitClass(trait) then
+			table.insert(kinds, trait.Class)
+		end
+	end
+	return #kinds > 0 and table.concat(kinds, " + ") .. (#kinds == 1 and " trait" or " traits") or nil
+end
+
+-- "1 in 2,300", from a billion on "1 in 4.52B".
+function Config.OddsText(odds)
+	for _, unit in ipairs({ { 1e15, "Qa" }, { 1e12, "T" }, { 1e9, "B" } }) do
+		if odds >= unit[1] then
+			return string.format("1 in %.4g%s", odds / unit[1], unit[2])
+		end
+	end
+	return "1 in " .. string.sub(Config.PowerText(math.max(1, math.floor(odds + 0.5))), 2)
+end
+
 -- 1.25 -> "x1.25", 25000 -> "x25,000"
 function Config.PowerText(power)
 	local text = power < 100 and string.format("%g", math.floor(power * 100 + 0.5) / 100) or string.format("%.0f", power)

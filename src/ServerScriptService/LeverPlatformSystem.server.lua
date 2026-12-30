@@ -468,7 +468,7 @@ local function registerLot(lot)
 				local displayName = result.DisplayName or result.Name
 				info.Text = string.format("%s\n%s", displayName, result.Rarity)
 				if result.Odds then
-					info.Text ..= string.format("  •  1 in %s", commaNumber(math.floor(result.Odds + 0.5)))
+					info.Text ..= "  •  " .. Config.OddsText(result.Odds)
 				end
 				local ore = Config.GetStone(result.Id)
 				if ore then
@@ -477,6 +477,14 @@ local function registerLot(lot)
 				local special = specialTrait(result.Traits)
 				if special then
 					info.Text ..= string.format("\n%s: %s", special.Name, special.Text)
+				end
+				-- The kinds of the normal traits; together with the rest they make the odds.
+				local kinds = Config.TraitKindsText(result.Traits)
+				if kinds then
+					info.Text ..= "\n" .. kinds
+					if special then
+						infoGui.Size = UDim2.fromOffset(340, 126)
+					end
 				end
 				info.TextColor3 = special and special.Color or rarityColor(result.Rarity)
 				info.TextScaled = false

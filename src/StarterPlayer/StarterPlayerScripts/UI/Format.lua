@@ -43,9 +43,9 @@ function Format.Price(value)
 	return short(value, math.ceil)
 end
 
--- "1 in 2,300", or nil for stones that were not a random roll.
+-- "1 in 2,300" (at the starting Luck), or nil for stones that were not a random roll.
 function Format.Odds(odds)
-	return odds and "1 in " .. Format.Commas(math.max(1, math.floor(odds + 0.5))) or nil
+	return odds and Config.OddsText(odds) or nil
 end
 
 -- What an ore does to the stones of its machine: "x1.25 stone value"
@@ -54,12 +54,12 @@ function Format.Power(stone)
 	return ore and Config.PowerText(ore.Power) .. " stone value" or ""
 end
 
--- "Midas Touch (x3 Value), +12% Speed", or "No traits".
+-- "Midas Touch (x3 Value), Good +12% Speed", or "No traits".
 function Format.Traits(traits)
 	local parts = {}
 	for _, trait in ipairs(traits or {}) do
 		local special = Config.GetSpecialTrait(trait.Name)
-		table.insert(parts, special and string.format("%s (%s)", special.Name, special.Text) or string.match(trait.Text, "• (.+)$") or trait.Text)
+		table.insert(parts, special and string.format("%s (%s)", special.Name, special.Text) or (string.gsub(trait.Text, " •", "")))
 	end
 	return #parts > 0 and table.concat(parts, ", ") or "No traits"
 end

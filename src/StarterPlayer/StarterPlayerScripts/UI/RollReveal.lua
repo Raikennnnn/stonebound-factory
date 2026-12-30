@@ -85,7 +85,12 @@ local function showCards(results, token)
 		line(41, 24, Format.Odds(result.Odds) or "STARTER STONE", accentColor(result))
 		line(68, 16, string.format("%s  •  %s Cr", Format.Power(result), Format.Price(result.Price)), Theme.Colors.Warning, Theme.Fonts.SubHeading)
 		local special = Format.SpecialTrait(result.Traits)
-		line(88, 16, special and special.Name .. ": " .. special.Text or Format.Traits(result.Traits), special and special.Color or #(result.Traits or {}) > 0 and Theme.Colors.Success or Theme.Colors.MutedText, Theme.Fonts.SubHeading)
+		-- Beside a special trait the normal ones get a smaller line: they count in the odds too.
+		local others = special and Config.TraitKindsText(result.Traits)
+		line(others and 84 or 88, others and 15 or 16, special and special.Name .. ": " .. special.Text or Format.Traits(result.Traits), special and special.Color or #(result.Traits or {}) > 0 and Theme.Colors.Success or Theme.Colors.MutedText, Theme.Fonts.SubHeading)
+		if others then
+			line(100, 13, others, Theme.Colors.Success, Theme.Fonts.SubHeading)
+		end
 
 		local scale = UIKit.New("UIScale", { Scale = 0.6, Parent = card })
 		task.delay((index - 1) * 0.08, function()
