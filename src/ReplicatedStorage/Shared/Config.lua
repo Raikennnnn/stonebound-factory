@@ -188,10 +188,10 @@ Config.ComboBonus = { Pair = 1.25, Pure = 1.5 }
 
 -- What the drill brings up. Letter is how the server tells clients about them.
 Config.MaterialStones = {
-	Basic = { Id = "Basic", Name = "Basic Stone", Letter = "B", Value = 3, Color = Color3.fromRGB(115, 120, 130), Material = Enum.Material.Slate },
-	Gold = { Id = "Gold", Name = "Gold Stone", Letter = "G", Value = 9, Color = Color3.fromRGB(235, 185, 55), Material = Enum.Material.Foil },
-	Crystal = { Id = "Crystal", Name = "Crystal Stone", Letter = "C", Value = 36, Color = Color3.fromRGB(92, 214, 255), Material = Enum.Material.Glass },
-	Star = { Id = "Star", Name = "Star Stone", Letter = "S", Value = 240, Color = Color3.fromRGB(255, 130, 235), Material = Enum.Material.Neon },
+	Basic = { Id = "Basic", Name = "Basic Stone", Letter = "B", Value = 15, Color = Color3.fromRGB(115, 120, 130), Material = Enum.Material.Slate },
+	Gold = { Id = "Gold", Name = "Gold Stone", Letter = "G", Value = 45, Color = Color3.fromRGB(235, 185, 55), Material = Enum.Material.Foil },
+	Crystal = { Id = "Crystal", Name = "Crystal Stone", Letter = "C", Value = 180, Color = Color3.fromRGB(92, 214, 255), Material = Enum.Material.Glass },
+	Star = { Id = "Star", Name = "Star Stone", Letter = "S", Value = 1200, Color = Color3.fromRGB(255, 130, 235), Material = Enum.Material.Neon },
 }
 Config.MaterialOrder = { "Basic", "Gold", "Crystal", "Star" }
 Config.MaterialByLetter = {}
@@ -200,8 +200,8 @@ for _, material in pairs(Config.MaterialStones) do
 end
 
 Config.Extractor = {
-	Interval = 10,
-	MinInterval = 1.5,
+	Interval = 5,
+	MinInterval = 1,
 	StonesPerCycle = 1,
 	BeltTravelSeconds = 3, -- chute, belt and drop, as shown by FactoryVisuals
 }
@@ -212,8 +212,8 @@ Config.RefineryQueue = {
 -- Studs per second. Stones and belt slats both use these, so they move together.
 Config.BeltSpeed = { Raw = 4.2, Refined = 8.1 }
 -- The machine parts players improve one by one. Prices were balanced with
--- studio-tools/economy-ores.js: a few minutes each at first, about three and a
--- half hours for all of them, together with better ores.
+-- studio-tools/economy-pace.js: seconds each at first, about half an hour for
+-- all of them. After that the long game is better ores and better traits.
 Config.MaxPartLevel = 10
 Config.MachineParts = {
 	{ Id = "Drill", Name = "Drill Head", Machine = "Extractor", BaseCost = 60, Growth = 2.5, About = "Digs faster" },
@@ -234,8 +234,8 @@ Config.PartEffect = {
 	ScannerCrystalFrom = 3,
 	ScannerStar = 0.2,
 	ScannerStarFrom = 6,
-	BinBase = 18,
-	BinPerLevel = 3,
+	BinBase = 36,
+	BinPerLevel = 6,
 }
 -- While the player is away. Hours grow with the bins.
 Config.NightShift = { Share = 0.5, BaseHours = 2, HoursPerBinLevel = 0.6, MinSeconds = 300 }

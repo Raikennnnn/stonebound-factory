@@ -23,8 +23,8 @@ local TASKS = {
 	{ Kind = "Sell", Text = "Sell at the market %d times", Goal = { 5, 10 } },
 	{ Kind = "Refine", Text = "Refine %d stones", Goal = { 40, 100 } },
 	{ Kind = "DigGold", Text = "Dig up %d gold stones or better", Goal = { 6, 15 } },
-	{ Kind = "Buy", Text = "Buy %d stones from the platforms", Goal = { 2, 4 }, MinIncome = 40 },
-	{ Kind = "BuyRare", Text = "Buy %d Rare stones or better", Goal = { 2, 10 }, MinIncome = 90 },
+	{ Kind = "Buy", Text = "Buy %d stones from the platforms", Goal = { 2, 4 }, MinIncome = 400 },
+	{ Kind = "BuyRare", Text = "Buy %d Rare stones or better", Goal = { 2, 10 }, MinIncome = 900 },
 	{ Kind = "Upgrade", Text = "Upgrade your factory %d times", Goal = { 2, 4 } },
 }
 
@@ -62,15 +62,15 @@ local function newTasks(player, day)
 		local task = pool[index]
 		local goal = random:NextInteger(task.Goal[1], task.Goal[2])
 		if task.Kind == "BuyRare" then
-			-- About an hour of income, at the price of a cheap Rare stone.
-			goal = math.clamp(math.floor(income * 60 / 1800), task.Goal[1], task.Goal[2])
+			-- About six minutes of income, at the price of a cheap Rare stone.
+			goal = math.clamp(math.floor(income * 6 / 1800), task.Goal[1], task.Goal[2])
 		end
 		tasks[index] = {
 			Kind = task.Kind,
 			Text = string.format(task.Text, goal),
 			Goal = goal,
 			Count = 0,
-			Credits = math.max(100, rounded(income * TASK_MINUTES)),
+			Credits = math.max(1000, rounded(income * TASK_MINUTES)),
 			Shards = TASK_SHARDS,
 			Claimed = false,
 		}
@@ -100,7 +100,7 @@ local function newOrder(player)
 		Material = pick.Id,
 		Goal = pick.Goal,
 		Count = 0,
-		Credits = math.max(50, rounded(prices[pick.Id] * dig.OrePower * pick.Goal * ORDER_BONUS)),
+		Credits = math.max(250, rounded(prices[pick.Id] * dig.OrePower * pick.Goal * ORDER_BONUS)),
 		Shards = pick.Shards,
 	}
 end

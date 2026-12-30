@@ -17,6 +17,7 @@ local Theme = require(UI:WaitForChild("Theme"))
 local UIKit = require(UI:WaitForChild("UIKit"))
 local Assets = require(UI:WaitForChild("Assets"))
 local Components = require(UI:WaitForChild("Components"))
+local MoneyCounter = require(UI:WaitForChild("MoneyCounter"))
 local StateStore = require(UI:WaitForChild("StateStore"))
 local RollSettings = require(UI:WaitForChild("RollSettings"))
 local RemoteBridge = require(UI:WaitForChild("RemoteBridge"))
@@ -89,6 +90,7 @@ local _, currencyLabel = Components.CurrencyBar({
 	Height = 62,
 	Parent = currencyHolder,
 })
+MoneyCounter.Init(currencyLabel, gui)
 
 -- Dedicated luck indicator, aligned directly above the money counter.
 local luckHolder = UIKit.New("Frame", {
@@ -334,7 +336,9 @@ end)
 -- small: only numbers changed, so the ores need no new look.
 local function refreshAll(small)
 	topBar:Refresh()
-	currencyLabel.Text = Format.Credits(StateStore.Snapshot.Credits or 0)
+	if StateStore.Ready then
+		MoneyCounter.Set(StateStore.Snapshot.Credits or 0)
+	end
 	luckValueLabel.Text = string.format("%.2f%%", StateStore.Snapshot.Luck or 1)
 	UpgradeBoard.Refresh()
 	ForemanBoard.Refresh()

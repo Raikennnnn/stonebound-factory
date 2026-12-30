@@ -9,6 +9,7 @@
 --   player "LastSale"   Credits from the latest sale
 -- This script compares them with what it is showing and animates the change.
 
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -18,6 +19,7 @@ local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local StoneRecipe = require(ReplicatedStorage.Shared.StoneRecipe)
 local LotSpace = require(ReplicatedStorage.Shared.LotSpace)
 local Format = require(script.Parent:WaitForChild("UI"):WaitForChild("Format"))
+local MoneyCounter = require(script.Parent.UI:WaitForChild("MoneyCounter"))
 
 local GOLD = Config.MaterialStones.Gold.Color
 local WOOD = Color3.fromRGB(134, 88, 48)
@@ -829,21 +831,27 @@ local function lotOf(player)
 	return nil
 end
 
+-- Bigger sales get bigger numbers: 0 for a handful of Credits, 1 for millions.
+local function saleSize(amount)
+	return math.clamp((math.log10(math.max(1, amount)) - 2) / 5, 0, 1)
+end
+
 local function saleText(position, amount)
+	local big = saleSize(amount)
 	local holder = newPart(Vector3.one * 0.2, Color3.new(), Enum.Material.SmoothPlastic)
 	holder.Transparency = 1
 	holder.Anchored = true
 	holder.Position = position + Vector3.new(0, 1.5, 0)
 	holder.Parent = folder
 	local gui = Instance.new("BillboardGui")
-	gui.Size = UDim2.fromOffset(260, 50)
+	gui.Size = UDim2.fromOffset(420, 80)
 	gui.AlwaysOnTop = true
 	gui.Parent = holder
 	local text = Instance.new("TextLabel")
 	text.Size = UDim2.fromScale(1, 1)
 	text.BackgroundTransparency = 1
 	text.Font = Enum.Font.GothamBold
-	text.TextSize = 30
+	text.TextSize = 28 + 20 * big
 	text.TextColor3 = GOLD
 	text.Text = "+" .. Format.Credits(amount) .. " Credits"
 	text.Parent = gui
@@ -851,26 +859,77 @@ local function saleText(position, amount)
 	stroke.Color = Color3.fromRGB(10, 14, 26)
 	stroke.Thickness = 2.5
 	stroke.Parent = text
-	TweenService:Create(holder, TweenInfo.new(1.6, Enum.EasingStyle.Quad), { Position = holder.Position + Vector3.new(0, 4, 0) }):Play()
-	TweenService:Create(text, TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.In, 0, false, 1.2), { TextTransparency = 1 }):Play()
-	TweenService:Create(stroke, TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.In, 0, false, 1.2), { Transparency = 1 }):Play()
-	task.delay(1.8, function()
+	if not GuiService.ReducedMotionEnabled then
+		local grow = Instance.new("UIScale")
+		grow.Scale = 0.4
+		grow.Parent = text
+		TweenService:Create(grow, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	end
+	local hold = 1.2 + 0.6 * big
+	TweenService:Create(holder, TweenInfo.new(hold + 0.4, Enum.EasingStyle.Quad), { Position = holder.Position + Vector3.new(0, 4, 0) }):Play()
+	local fade = TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.In, 0, false, hold)
+	TweenService:Create(text, fade, { TextTransparency = 1 }):Play()
+	TweenService:Create(stroke, fade, { Transparency = 1 }):Play()
+	task.delay(hold + 0.6, function()
 		holder:Destroy()
 	end)
 end
 
-local function coins(position, count)
-	for index = 1, math.min(count, 14) do
+local COINS = { 6, 11, 16 } -- most coins in one sale, by graphics quality
+local COIN_GAP = 0.05
+
+-- Coins hop out of the stand and stream to the seller. For the local player
+-- each one then flies on to the money counter with its share of the sale.
+local function coinStream(player, from, amount, sold)
+	local mine = player == Players.LocalPlayer
+	local quality = Players.LocalPlayer:GetAttribute("Quality") or 3
+	local count = math.min(COINS[quality] or 16, 4 + math.floor(sold / 2) + math.floor(saleSize(amount) * 8))
+	if not mine then
+		count = math.ceil(count / 2)
+	end
+	local last = from
+	-- The seller may walk on, respawn or leave meanwhile.
+	local function chest()
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		last = root and root.Position or last
+		return last
+	end
+	for index = 1, count do
 		local coin = newPart(Vector3.new(0.14, 0.8, 0.8), GOLD, Enum.Material.Metal)
 		coin.Shape = Enum.PartType.Cylinder
 		coin.Anchored = true
-		coin.CFrame = CFrame.new(position)
+		coin.CastShadow = false
+		coin.CFrame = CFrame.new(from)
+		if quality > 1 then
+			local top, bottom = Instance.new("Attachment"), Instance.new("Attachment")
+			top.Position, bottom.Position = Vector3.new(0, 0.22, 0), Vector3.new(0, -0.22, 0)
+			top.Parent, bottom.Parent = coin, coin
+			local trail = Instance.new("Trail")
+			trail.Attachment0, trail.Attachment1 = top, bottom
+			trail.Color = ColorSequence.new(GOLD)
+			trail.Transparency = NumberSequence.new(0.45, 1)
+			trail.LightEmission = 0.5
+			trail.Lifetime = 0.22
+			trail.FaceCamera = true
+			trail.Parent = coin
+		end
 		coin.Parent = folder
 		local angle = index * 2.4
+		local side = from + Vector3.new(math.cos(angle) * 2.2, 1.6 + index % 3 * 0.5, math.sin(angle) * 2.2)
 		travel(coin, {
-			{ Position = position },
-			{ Position = position + Vector3.new(math.cos(angle) * 2.6, -1, math.sin(angle) * 2.6), Seconds = 0.7, Arc = 3 + index % 3 },
-		}, { Roll = 12, Done = function(done) done:Destroy() end })
+			{ Position = from },
+			{ Position = side, Seconds = 0.3, Arc = 0.8 },
+			{ Position = chest, Seconds = 0.4, Arc = 0.6 },
+		}, {
+			Roll = 12, Delay = (index - 1) * COIN_GAP,
+			Done = function(landed)
+				landed:Destroy()
+				if mine then
+					Sounds.At(last, "Tick", 0.35, 1 + 0.5 * index / count)
+					MoneyCounter.Coin(last, amount / count)
+				end
+			end,
+		})
 	end
 end
 
@@ -940,12 +999,15 @@ local function watchPlayer(player)
 		local sold = countOf(carrier.Refined) - countOf(refined)
 		if visuals and sold > 0 then
 			local amount = player:GetAttribute("LastSale") or 0
+			if player == Players.LocalPlayer and amount > 0 then
+				MoneyCounter.Expect(amount)
+			end
 			pour(countOf(carrier.Raw), sold, visuals.Booth, function(index)
 				if index == 1 then
 					Sounds.At(visuals.Booth, "Sale")
 					Sounds.At(visuals.Booth, "Coins")
 					puff(visuals.Booth, SPARKLE, GOLD, 24, 0.6, 12)
-					coins(visuals.Booth, sold + 3)
+					coinStream(player, visuals.Booth, amount, sold)
 					saleText(visuals.Booth, amount)
 				end
 			end)
