@@ -1,12 +1,11 @@
--- The steampunk set pieces around the map: gear work, engine
--- sets, street lamps, benches and planters.
+-- The steampunk set pieces around the map: engine sets, street lamps, benches
+-- and planters.
 --
 -- Turning pieces get the "MapMotion" tag with Motion "Turn"; clients move
 -- them. Lights and smoke get the tag "Decor", so the GraphicsQuality script
 -- on each client can thin them out.
 
 local CollectionService = game:GetService("CollectionService")
-local Finish = require(script.Parent.Finish)
 local MapPieces = require(script.Parent.MapPieces)
 
 local Steampunk = {}
@@ -41,15 +40,6 @@ local function decor(object)
 	return object
 end
 
-local function lamp(part, range, brightness)
-	local light = Instance.new("PointLight")
-	light.Color = Color3.fromRGB(255, 184, 104)
-	light.Range = range
-	light.Brightness = brightness
-	light.Parent = part
-	return decor(light)
-end
-
 local function smoke(part, rate, size, speed)
 	local emitter = Instance.new("ParticleEmitter")
 	emitter.Texture = SMOKE
@@ -67,31 +57,7 @@ local function smoke(part, rate, size, speed)
 	return decor(emitter)
 end
 
--- A gear facing along frame.LookVector. Every bar crosses the whole wheel and
--- so makes two teeth or two spokes.
-local function gear(parent, frame, radius, thickness, speed, look, teethPairs)
-	local axis = frame.LookVector
-	local flat = frame * angles(0, 90, 0)
-	local function disc(name, r, depth, finish)
-		return Finish.Part(parent, name, V(depth, r * 2, r * 2), flat, finish, Enum.PartType.Cylinder)
-	end
-	disc("GearBody", radius * 0.94, thickness, look)
-	disc("GearRecess", radius * 0.74, thickness * 1.12, "Dark")
-	disc("GearHub", radius * 0.26, thickness * 1.6, look)
-	disc("GearPin", radius * 0.1, thickness * 1.9, "Iron")
-	teethPairs = teethPairs or 6
-	for index = 0, teethPairs - 1 do
-		local bar = Finish.Part(parent, "GearTooth", V(radius * 2.24, radius * 0.27, thickness * 0.96), frame * angles(0, 0, index * 180 / teethPairs), look)
-		turning(bar, frame.Position, axis, speed)
-	end
-	for index = 0, 2 do
-		local bar = Finish.Part(parent, "GearSpoke", V(radius * 1.6, radius * 0.16, thickness * 1.24), frame * angles(0, 0, index * 60), look)
-		turning(bar, frame.Position, axis, speed)
-	end
-end
-Steampunk.Gear = gear
 Steampunk.Turning = turning
-Steampunk.Lamp = lamp
 Steampunk.Smoke = smoke
 
 local function model(map, name)
@@ -105,63 +71,18 @@ end
 
 -- A small steam engine set for an empty corner.
 local function buildEngine(map, position, yaw)
-	local parent = model(map, "EngineSet")
 	local frame = CF(position) * angles(0, yaw, 0)
-	local function part(name, size, offset, look, shape)
-		return Finish.Part(parent, name, size, frame * (typeof(offset) == "CFrame" and offset or CF(offset)), look, shape)
+	local engine = MapPieces.Place(map, "Engine", frame)
+	if not engine then
+		return
 	end
-	local function at(x, y, z)
-		return (frame * CF(x, y, z)).Position
-	end
-	part("EngineBase", V(16, 0.7, 9), V(0, 0.35, 0), "Block")
-	part("EngineBaseTrim", V(15.4, 0.2, 8.4), V(0, 0.8, 0), "Brass")
-	-- Boiler on cradles
-	part("Boiler", V(8.4, 4, 4), V(-1.6, 3.5, 1), "Iron", Enum.PartType.Cylinder)
-	for _, x in ipairs({ -5, -2.6, -0.2, 2 }) do
-		part("BoilerBand", V(0.36, 4.25, 4.25), V(x, 3.5, 1), "Brass", Enum.PartType.Cylinder)
-	end
-	for _, x in ipairs({ -4.4, 1.2 }) do
-		part("BoilerCradle", V(1, 1.7, 4.2), V(x, 1.6, 1), "Block")
-	end
-	part("FireDoorRim", V(0.4, 2.4, 2.4), V(-5.85, 3.3, 1), "Brass", Enum.PartType.Cylinder)
-	local fire = part("FireDoor", V(0.5, 1.6, 1.6), V(-5.88, 3.3, 1), "Lamp", Enum.PartType.Cylinder)
-	lamp(fire, 14, 0.8)
-	part("BoilerDome", V(2.2, 2.2, 2.2), V(-3.4, 5.5, 1), "Copper", Enum.PartType.Ball)
-	-- Chimney
-	part("ChimneyFoot", V(2.4, 0.7, 2.4), V(1.2, 5.6, 1), "Brass")
-	Finish.Column(parent, "Chimney", 0.85, 7, at(1.2, 9.2, 1), "Iron")
-	Finish.Column(parent, "ChimneyBand", 1, 0.3, at(1.2, 9.4, 1), "Copper")
-	local cap = Finish.Column(parent, "ChimneyCap", 1.25, 0.8, at(1.2, 12.9, 1), "Brass")
-	smoke(cap, 3, 1, 4)
-	-- Gear train
-	gear(parent, frame * CF(4.9, 3.8, -1.6), 2.9, 0.8, 0.7, "Copper", 6)
-	gear(parent, frame * CF(1.35, 5, -1.6), 1.45, 0.7, -1.4, "Brass", 4)
-	part("GearStand", V(1, 3.6, 1), V(4.9, 2.4, -0.6), "Iron")
-	-- Pipes with a red valve wheel and two gauges
-	Finish.Rod(parent, "EnginePipe", 0.4, at(-3.4, 6.4, 1), at(-3.4, 7.6, 1), "Copper")
-	Finish.Rod(parent, "EnginePipe", 0.4, at(-3.4, 7.6, 1), at(-3.4, 7.6, -2.8), "Copper")
-	Finish.Rod(parent, "EnginePipe", 0.4, at(-3.4, 7.6, -2.8), at(-3.4, 0.9, -2.8), "Copper")
-	for _, y in ipairs({ 1, 7.6 }) do
-		part("PipeElbow", Vector3.one * 1.05, V(-3.4, y, -2.8), "Brass", Enum.PartType.Ball)
-	end
-	part("PipeElbow", Vector3.one * 1.05, V(-3.4, 7.6, 1), "Brass", Enum.PartType.Ball)
-	for index = 0, 1 do
-		local wheel = part("Valve", V(1.9, 0.24, 0.24), CF(-3.4, 4, -3.5) * angles(0, 0, index * 90), "Copper")
-		wheel.Color = Color3.fromRGB(150, 44, 36)
-	end
-	for index, x in ipairs({ -1.6, 0.2 }) do
-		part("GaugeRim", V(0.4, 1.4, 1.4), CF(x, 4.4, -1.3) * angles(0, 90, 0), "Brass", Enum.PartType.Cylinder)
-		part("GaugeFace", V(0.46, 1.1, 1.1), CF(x, 4.4, -1.33) * angles(0, 90, 0), "Ivory", Enum.PartType.Cylinder)
-		part("GaugeNeedle", V(0.09, 0.5, 0.05), CF(x, 4.4, -1.6) * angles(0, 0, index * 50 - 60) * CF(0, 0.2, 0), "Screen")
-	end
-	-- Barrels
-	for index, spot in ipairs({ V(6.4, 0.9, 2.6), V(4.6, 0.9, 3) }) do
-		local height = 2.4 + index * 0.3
-		Finish.Column(parent, "Barrel", 0.95, height, at(spot.X, spot.Y + height / 2, spot.Z), "Wood")
-		for _, share in ipairs({ 0.22, 0.78 }) do
-			Finish.Column(parent, "BarrelHoop", 1.02, 0.16, at(spot.X, spot.Y + height * share, spot.Z), "Iron")
+	engine.Name = "EngineSet"
+	for _, piece in ipairs(engine:GetChildren()) do
+		if piece:GetAttribute("Move") then
+			turning(piece, frame:PointToWorldSpace(piece:GetAttribute("Pivot")), frame:VectorToWorldSpace(piece:GetAttribute("Axis")), piece:GetAttribute("Speed"))
 		end
 	end
+	smoke(engine.Marks.Smoke, 3, 1, 4)
 end
 
 -- Two hanging gas lamps on a tall iron post.

@@ -1,10 +1,14 @@
--- Places the small modeled pieces of the map: lamps, benches, planters, walls,
--- pines and cliffs. The models are in ServerStorage.Models.Plaza like the
+-- Places the small modeled pieces of the map and the lots: lamps, benches,
+-- walls, pines, cliffs, belts, stairs, engines, desks, bins and boards. The models are in ServerStorage.Models.Plaza like the
 -- buildings, in their own frame: the foot at 0, 0, 0 and the front along -Z.
--- Players bump into the invisible "Solid" blocks only.
+-- Players bump into the invisible "Solid" blocks only; "Modeled" keeps
+-- WorldBuilder from making the visible pieces solid.
 
 local CollectionService = game:GetService("CollectionService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
+
+local LotSpace = require(ReplicatedStorage.Shared.LotSpace)
 
 local MapPieces = {}
 
@@ -22,6 +26,7 @@ function MapPieces.Place(parent, set, frame, scale)
 	local model = template:Clone()
 	for _, piece in ipairs(model:GetChildren()) do
 		piece.Size *= scale
+		piece:SetAttribute("Modeled", true)
 		piece.CFrame = frame * CFrame.new(piece.Position * scale) * piece.CFrame.Rotation
 	end
 	for _, mark in ipairs(model.Marks:GetChildren()) do
@@ -66,39 +71,41 @@ end
 
 ---------------------------------------------------------------------------
 
-local LAMP_KEY = "%d,%d"
-local function spot(position)
-	return string.format(LAMP_KEY, math.floor(position.X + 0.5), math.floor(position.Z + 0.5))
-end
-
--- The rail lamps of the first map were a plinth, a collar and a round dome.
+-- The rail lamps of the first map were a plinth, a collar and a round dome. Two
+-- rails that meet at a corner each brought one, so close ones become one lamp.
 function MapPieces.RailLamps(map)
 	local folder = Instance.new("Model")
 	folder.Name = "RailLamps"
-	local sets = {}
+	local old, lamps = {}, {}
 	for _, piece in ipairs(map:GetChildren()) do
 		local part = piece:IsA("BasePart") and string.match(piece.Name, "_lamp_(%a+)%d*$")
 		if part == "plinth" or part == "collar" or part == "orb" then
-			local key = spot(piece.Position)
-			sets[key] = sets[key] or {}
-			sets[key][part] = piece
+			table.insert(old, piece)
 		end
 	end
-	for _, set in pairs(sets) do
-		if set.plinth and set.collar and set.orb then
-			local base = set.plinth.Position - V(0, set.plinth.Size.Y / 2, 0)
-			local model = MapPieces.Place(folder, "RailLamp", CFrame.new(base), set.plinth.Size.X / 1.8)
-			if model then
-				for _, piece in pairs(set) do
-					for _, child in ipairs(piece:GetChildren()) do
-						if child:IsA("Light") then
-							child.Parent = MapPieces.Glass(model)
-						end
-					end
-					piece:Destroy()
-				end
+	local function lampAt(position)
+		for _, lamp in ipairs(lamps) do
+			if ((lamp.At - position) * V(1, 0, 1)).Magnitude < 2 then
+				return lamp
 			end
 		end
+	end
+	for _, piece in ipairs(old) do
+		if string.find(piece.Name, "_plinth%d*$") and not lampAt(piece.Position) then
+			local base = piece.Position - V(0, piece.Size.Y / 2, 0)
+			local model = MapPieces.Place(folder, "RailLamp", CFrame.new(base), piece.Size.X / 1.8)
+			if model then
+				table.insert(lamps, { At = base, Glass = MapPieces.Glass(model) })
+			end
+		end
+	end
+	for _, piece in ipairs(old) do
+		local lamp = lampAt(piece.Position)
+		local light = piece:FindFirstChildWhichIsA("Light")
+		if lamp and light and not lamp.Glass:FindFirstChildWhichIsA("Light") then
+			light.Parent = lamp.Glass
+		end
+		piece:Destroy()
 	end
 	folder.Parent = map
 end
@@ -174,6 +181,78 @@ function MapPieces.LotWalls(plot)
 		end
 	end
 	folder.Parent = plot
+end
+
+---------------------------------------------------------------------------
+
+local BOARD_MIDDLE = 7 -- height of the middle of the board model
+local BIN_RIM = 3.7 -- height of the rim of the bin model
+
+-- Takes pieces of the imported lot out. The kept ones only mark a place that
+-- other scripts look for.
+local function clear(plot, prefix, keep)
+	for _, piece in ipairs(plot:GetChildren()) do
+		if piece:IsA("BasePart") and string.find(piece.Name, "^" .. prefix) then
+			if table.find(keep, string.sub(piece.Name, #prefix + 1)) then
+				piece.Transparency = 1
+				piece.CanCollide = false
+			else
+				piece:Destroy()
+			end
+		end
+	end
+end
+
+-- The luck board and the foreman's board. Their corner lamps stay as marks:
+-- UpgradeBoard reads the place, tilt and size of the board from them.
+local function placeBoard(plot, prefix)
+	local at = {}
+	for index, suffix in ipairs({ "", "2", "3", "4" }) do
+		local lamp = plot:FindFirstChild(prefix .. "_frame_lamp" .. suffix)
+		if not lamp then
+			warn("The board needs", prefix .. "_frame_lamp" .. suffix)
+			return
+		end
+		at[index] = lamp.Position
+	end
+	local across = ((at[3] - at[1]) * V(1, 0, 1)).Unit
+	local middle = (at[1] + at[2] + at[3] + at[4]) / 4 - V(0, BOARD_MIDDLE, 0)
+	clear(plot, prefix, { "_frame_lamp", "_frame_lamp2", "_frame_lamp3", "_frame_lamp4" })
+	MapPieces.Place(plot, "LotBoard", CFrame.fromMatrix(middle, -across, Vector3.yAxis))
+end
+
+-- A bin for the stones. MachineParts adds rows of planks on top of the rim, and
+-- PartPortrait draws the pieces with this name.
+local function placeBin(plot, machine, prefix, name)
+	local rim = plot:FindFirstChild(prefix .. "_rim")
+	if not rim then
+		warn("The bin needs", prefix .. "_rim")
+		return
+	end
+	local foot = rim.Position + V(0, rim.Size.Y / 2 - BIN_RIM, 0)
+	clear(plot, prefix, { "_rim", "_floor", "_pad" })
+	local model = MapPieces.Place(plot, "Bin", (plot:GetPivot() * LotSpace.Places[machine]).Rotation + foot)
+	if model then
+		for _, piece in ipairs(model:GetChildren()) do
+			if piece:IsA("MeshPart") then
+				piece.Name = name
+			end
+			piece.Parent = plot
+		end
+		model:Destroy()
+	end
+end
+
+function MapPieces.LotItems(plot)
+	placeBoard(plot, "board_luck")
+	placeBoard(plot, "board_index")
+	placeBin(plot, "Extractor", "ore_pickup", "ore_bin")
+	placeBin(plot, "Refinery", "refined_pickup", "refined_bin")
+	local pad = plot:FindFirstChild("OrePickupAnchor")
+	if pad then
+		pad.Transparency = 1
+		pad.CanCollide = false
+	end
 end
 
 return MapPieces

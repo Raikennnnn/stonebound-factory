@@ -240,12 +240,6 @@ function UpgradeBoard.Init()
 			warn("The luck board was not found in", lot.Name)
 			return
 		end
-		-- The buttons replace the plain icons painted on the board.
-		for _, child in ipairs(lot:GetChildren()) do
-			if child:IsA("BasePart") and (string.find(child.Name, "^board_luck_icon") or child.Name == "board_luck_screen_divider") then
-				child.Transparency = 1
-			end
-		end
 		local folder = Instance.new("Folder")
 		folder.Name = "UpgradeBoard"
 		folder.Parent = workspace

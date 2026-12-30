@@ -2,7 +2,7 @@
 -- pieces at certain levels, better metal, and a row of ten lamps.
 --
 -- The pieces of the machines are modeled (ReplicatedStorage.MachineKits); each
--- says from which level it is there and how it moves. The bins grow in code.
+-- says from which level it is there and how it moves.
 --
 -- The server (MaterialService) publishes the levels on each lot as "Parts",
 -- "2,0,1,...", in the order of Config.MachineParts.
@@ -17,7 +17,6 @@ local LotSpace = require(ReplicatedStorage.Shared.LotSpace)
 
 local DARK = Color3.fromRGB(40, 40, 48)
 local BRASS = Color3.fromRGB(158, 112, 52)
-local WOOD = Color3.fromRGB(134, 82, 44)
 local GOLD = Color3.fromRGB(214, 150, 58)
 local LAMP_OFF = Color3.fromRGB(56, 60, 84)
 local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
@@ -34,9 +33,6 @@ local METALS = {
 
 local V = Vector3.new
 local CF = CFrame.new
-local function turn(x, y, z)
-	return CFrame.Angles(math.rad(x), math.rad(y), math.rad(z))
-end
 
 -- Where the lamps of each part hang (marks on the lot), and which metal pieces
 -- get better.
@@ -48,27 +44,9 @@ local MODELED = {
 	Boiler = { Lamps = "LampsBoiler" },
 }
 
--- kit:Add(level, size, cframe, color, options)
---   level: from which level on the piece is there
---   options: Material, Until (last level it is there)
--- Every cframe starts at the middle of the top of the anchor part. -Z is the
--- side players look at.
--- Both bins grow the same way: higher walls, plank by plank.
-local function buildBin(kit)
-	for level = 1, 10 do
-		local y = -0.5 + level * 0.42
-		for index = 0, 3 do
-			kit:Add(level, V(7.2, 0.38, 0.3), turn(0, index * 90, 0) * CF(0, y, -3.5), level == 10 and GOLD or level % 2 == 0 and WOOD or WOOD:Lerp(Color3.new(1, 1, 1), 0.12))
-		end
-	end
-	for index = 0, 3 do
-		local corner = turn(0, index * 90, 0)
-		kit:Add(1, V(0.7, 1.6, 0.7), corner * CF(3.5, 0.2, -3.5), BRASS, { Until = 4 })
-		kit:Add(5, V(0.8, 2.8, 0.8), corner * CF(3.5, 0.8, -3.5), BRASS, { Until = 8 })
-		kit:Add(9, V(0.9, 4.2, 0.9), corner * CF(3.5, 1.5, -3.5), GOLD, { Material = Enum.Material.Metal })
-	end
-end
-local BINS = { Anchors = { Extractor = "ore_pickup_rim", Refinery = "refined_pickup_rim" }, Lamps = CF(0, -2.1, -3.95), Build = buildBin }
+-- Both bins grow the same way, row by row: the pieces of the kit "Bins" start at
+-- the middle of the top of the anchor part. -Z is the side players look at.
+local BINS = { Anchors = { Extractor = "ore_pickup_rim", Refinery = "refined_pickup_rim" }, Lamps = CF(0, -2.75, -3.86) }
 
 ---------------------------------------------------------------------------
 
@@ -91,19 +69,17 @@ end
 local function newKit(origin)
 	-- Origin is turned like the machine the kit belongs to.
 	local kit = { Pieces = {}, Lamps = {}, Origin = origin }
-	function kit:Add(level, size, frame, color, options)
-		options = options or {}
+	function kit:Add(level, size, frame, color)
 		local part = Instance.new("Part")
 		part.Size = size
 		part.CFrame = origin * frame
 		part.Color = color
-		-- Brass, iron and gold are metal; WOOD keeps its grain.
-		part.Material = options.Material or color == WOOD and Enum.Material.WoodPlanks or Enum.Material.Metal
+		part.Material = Enum.Material.Metal
 		part.Anchored = true
 		part.CanCollide, part.CanTouch, part.CanQuery = false, false, false
 		part.TopSurface, part.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
 		part.CastShadow = size.Magnitude > 2
-		table.insert(self.Pieces, { Part = part, From = level, Until = options.Until or math.huge, Size = size })
+		table.insert(self.Pieces, { Part = part, From = level, Until = math.huge, Size = size })
 	end
 	-- A modeled piece, already in its place.
 	function kit:AddModel(template, frame)
@@ -258,7 +234,11 @@ local function setup(lot)
 				local anchor = lot:WaitForChild(name, 40)
 				if anchor then
 					local kit = newKit(LotSpace.OfMachine(lot, machine).Rotation + anchor.Position + Vector3.new(0, anchor.Size.Y / 2, 0))
-					BINS.Build(kit)
+					for _, template in ipairs(models:GetChildren()) do
+						if template:GetAttribute("Kit") == part.Id then
+							kit:AddModel(template, kit.Origin * template.CFrame)
+						end
+					end
 					addLamps(kit, BINS.Lamps)
 					table.insert(section.Kits, kit)
 				else

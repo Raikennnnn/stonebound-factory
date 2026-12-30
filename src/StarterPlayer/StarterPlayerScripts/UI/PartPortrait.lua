@@ -11,14 +11,14 @@ local PartPortrait = {}
 
 -- Which pieces make up each part, and from where to look at them.
 --   Section: that section of the machine, with what its upgrades have added.
---   Patterns: pieces of the lot with such names.
+--   Name: pieces of the lot with that name, with the kit on top of the rim.
 local PIECES = {
 	Drill = { Section = 1, From = Vector3.new(-0.4, 0.3, -1) },
 	Elevator = { Section = 3, From = Vector3.new(-0.5, 0.4, -1) },
 	Scanner = { Section = 2, From = Vector3.new(-0.5, 0.35, -1) },
 	Press = { Section = 4, From = Vector3.new(0.7, 0.4, -1) },
 	Boiler = { Section = 5, From = Vector3.new(0.5, 0.35, -1) },
-	Bins = { Machine = "Extractor", Patterns = { "^ore_pickup_corner", "^ore_pickup_wall", "^ore_pickup_floor" }, From = Vector3.new(0.7, 0.8, -1) },
+	Bins = { Machine = "Extractor", Name = "ore_bin", From = Vector3.new(0.7, 0.8, -1) },
 }
 
 local function belongs(object, design)
@@ -26,12 +26,7 @@ local function belongs(object, design)
 	if design.Section then
 		return object:GetAttribute("Section") == design.Section and not object:GetAttribute("Count")
 	end
-	for _, pattern in ipairs(design.Patterns) do
-		if string.find(object.Name, pattern) then
-			return true
-		end
-	end
-	return false
+	return object.Name == design.Name
 end
 
 local ownLot
@@ -57,11 +52,14 @@ local function draw(viewport, partId, level)
 			add(object, object.CFrame)
 		end
 	end
-	if design.Section then
-		for _, piece in ipairs(ReplicatedStorage.MachineKits:GetChildren()) do
-			if piece:GetAttribute("Kit") == partId and level >= (piece:GetAttribute("From") or 1) and level <= (piece:GetAttribute("Until") or math.huge) then
-				add(piece, space * LotSpace.Of(ownLot):Inverse() * ownLot:GetPivot() * piece.CFrame)
-			end
+	local origin = space * LotSpace.Of(ownLot):Inverse() * ownLot:GetPivot()
+	if design.Name then
+		local rim = ownLot:FindFirstChild("ore_pickup_rim")
+		origin = rim and space.Rotation + rim.Position + Vector3.new(0, rim.Size.Y / 2, 0)
+	end
+	for _, piece in ipairs(ReplicatedStorage.MachineKits:GetChildren()) do
+		if origin and piece:GetAttribute("Kit") == partId and level >= (piece:GetAttribute("From") or 1) and level <= (piece:GetAttribute("Until") or math.huge) then
+			add(piece, origin * piece.CFrame)
 		end
 	end
 	if #model:GetChildren() == 0 then
@@ -94,14 +92,12 @@ function PartPortrait.New(parent, partId, size)
 	local shown
 	local portrait = {}
 	function portrait:Refresh(level)
-		-- Machines change at every level, the bins at 1, 4, 7 and 10.
-		local tier = PIECES[partId].Section and level or level >= Config.MaxPartLevel and 4 or math.ceil(level / 3)
-		if not ownLot or tier == shown then
+		if not ownLot or level == shown then
 			return
 		end
 		viewport:ClearAllChildren()
 		if draw(viewport, partId, level) then
-			shown = tier
+			shown = level
 		end
 	end
 	return portrait

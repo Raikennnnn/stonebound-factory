@@ -46,13 +46,6 @@ local function build(lot)
 		warn("The foreman's board was not found in", lot.Name)
 		return
 	end
-	-- The chalk replaces the plain icons painted on the board.
-	for _, child in ipairs(lot:GetChildren()) do
-		if child:IsA("BasePart") and (string.find(child.Name, "^board_index_icon") or child.Name == "board_index_screen_divider") then
-			child.Transparency = 1
-		end
-	end
-
 	local panel = Instance.new("Part")
 	panel.Name = "ForemanBoard"
 	panel.Size = Vector3.new(width * 0.9, height * 0.8, 0.12)

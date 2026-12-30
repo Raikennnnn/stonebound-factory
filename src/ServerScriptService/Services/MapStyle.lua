@@ -7,6 +7,7 @@ local ServerStorage = game:GetService("ServerStorage")
 
 local Finish = require(script.Parent.Finish)
 local MapPieces = require(script.Parent.MapPieces)
+local PlazaModels = require(script.Parent.PlazaModels)
 local TrackBuilder = require(script.Parent.TrackBuilder)
 local Steampunk = require(script.Parent.Steampunk)
 local Landmarks = require(script.Parent.Landmarks)
@@ -114,26 +115,6 @@ local function shrinkLandmarks(map)
 			end
 		end
 	end
-	for index = 1, 4 do
-		local suffix = index == 1 and "" or tostring(index)
-		local stack = map:FindFirstChild("stack_body" .. suffix)
-		if stack then
-			local base = stack.Position - V(0, stack.Size.Y / 2, 0)
-			local near = {}
-			for _, piece in ipairs(pieces(map, "^stack_")) do
-				if (piece.Position * V(1, 0, 1) - base * V(1, 0, 1)).Magnitude < 20 then
-					table.insert(near, piece)
-				end
-			end
-			scaleAround(near, base, V(0.3, 0.55, 0.3))
-			-- They stood right in front of the signs of lots 3 and 6.
-			if base.X - SHIFT.X < -800 then
-				for _, piece in ipairs(near) do
-					piece.CFrame += V(-32, 0, 0)
-				end
-			end
-		end
-	end
 	-- Floor vents, each around its own frame
 	local vents = pieces(map, "^vent_")
 	for _, frame in ipairs(pieces(map, "^vent_frame")) do
@@ -147,14 +128,21 @@ local function shrinkLandmarks(map)
 	end
 end
 
--- Runs last, when every lamp has its final size and place.
-local function squareLamps(map)
-	MapPieces.RailLamps(map)
-	for _, piece in ipairs(map:GetChildren()) do
-		local stem = stemOf(piece.Name)
-		if piece:IsA("BasePart") and (string.find(stem, "_lamp_orb$") or string.find(stem, "_lamp$")) then
-			Finish.SquareLamp(piece)
+-- Tall chimneys at the bends of the belts.
+local function buildStacks(map)
+	local old = pieces(map, "^stack_")
+	for _, piece in ipairs(old) do
+		if string.find(piece.Name, "^stack_body") then
+			local foot = piece.Position - V(0, piece.Size.Y / 2, 0)
+			-- They stood right in front of the signs of lots 3 and 6.
+			if foot.X - SHIFT.X < -800 then
+				foot -= V(32, 0, 0)
+			end
+			PlazaModels.Place(map, "Stack", CFrame.new(foot) * CFrame.Angles(0, foot.Z < 0 and math.pi or 0, 0), { Smoke = { 2, 1.4, 4 } })
 		end
+	end
+	for _, piece in ipairs(old) do
+		piece:Destroy()
 	end
 end
 
@@ -399,13 +387,14 @@ function MapStyle.Apply(map)
 	clearZones(map)
 	slimRails(map)
 	shrinkLandmarks(map)
+	buildStacks(map)
 	Landmarks.Build(map)
 	Shops.Build(map)
 	TrackBuilder.Build(map)
 	layJoints(map)
 	carveCliffs(map)
 	growTrees(map)
-	squareLamps(map)
+	MapPieces.RailLamps(map)
 	Steampunk.Build(map)
 	Skyline.Build(map)
 	Finish.DropSmallShadows(map)

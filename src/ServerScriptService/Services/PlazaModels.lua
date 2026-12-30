@@ -1,5 +1,5 @@
--- Puts the modeled buildings on the map: the shops, the Event Forge and the
--- factories. The models are in ServerStorage.Models.Plaza, in their own frame: the
+-- Puts the modeled buildings on the map: the shops, the Event Forge, the
+-- factories, the landmarks and the market stands. The models are in ServerStorage.Models.Plaza, in their own frame: the
 -- middle of the floor at 0, 0, 0 and the front along -Z.
 --
 -- What a model can contain:
@@ -64,6 +64,7 @@ function PlazaModels.Place(parent, set, home, options)
 	local model = template:Clone()
 	for _, piece in ipairs(model:GetChildren()) do
 		piece.CFrame = home * piece.CFrame
+		piece:SetAttribute("Modeled", true)
 		if piece:GetAttribute("Cloth") and options.Color then
 			piece.Color = options.Color
 		end
@@ -76,7 +77,7 @@ function PlazaModels.Place(parent, set, home, options)
 		local text = piece:GetAttribute("Words")
 		if text then
 			text = words and words[piece.Name] or text
-			local gui = Fixtures.Canvas(model, piece.Size.X, piece.Size.Y, piece.CFrame)[1]
+			local gui = Fixtures.Canvas(model, piece.Size.X, piece.Size.Y, piece.CFrame)
 			Fixtures.Text(gui, text, piece:GetAttribute("Hue"), 0.5, 0.5, 1, 1)
 			piece:Destroy()
 		end
@@ -89,6 +90,7 @@ function PlazaModels.Place(parent, set, home, options)
 		end
 	end
 	model.Parent = parent
+	return model
 end
 
 return PlazaModels

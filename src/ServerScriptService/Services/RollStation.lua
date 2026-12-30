@@ -78,71 +78,32 @@ local function buildPedestal(parent, number, floor)
 	return model
 end
 
+-- What scripts call the moving pieces of the desk model.
+local LEVER = { Trunnion_Brass = "lever_trunnion", Lever_Steel = "Lever", Collar_Brass = "lever_collar", Knob_Ruby = "lever_knob" }
+
 -- A desk with one lamp per platform and the roll lever built into its top.
 local function buildConsole(plot, floor)
-	local model = Instance.new("Model")
-	model.Name = "RollLeverModel"
 	local frame = CFrame.new(floor)
-	local function part(name, size, offset, look, shape)
-		return Finish.Part(model, name, size, frame * (typeof(offset) == "CFrame" and offset or CFrame.new(offset)), look, shape)
+	local model = MapPieces.Place(nil, "Desk", frame)
+	if not model then
+		return
 	end
-	part("ConsoleFoot", V(7, 0.35, 3.9), V(0, 0.175, 0), "Dark")
-	part("ConsoleFootTrim", V(6.7, 0.12, 3.6), V(0, 0.4, 0), "Brass")
-	-- Scripts attach the roll prompt to this body.
-	local body = part("Thingy", V(6, 2.1, 2.8), V(0, 1.45, 0), "Iron")
-	for index = -1, 1 do
-		part("ConsolePanel", V(1.72, 1.5, 0.12), V(index * 1.9, 1.45, -1.42), "Wood")
-		part("ConsolePanel", V(1.72, 1.5, 0.12), V(index * 1.9, 1.45, 1.42), "Wood")
-	end
-	for _, x in ipairs({ -3, 3 }) do
-		for _, z in ipairs({ -1.4, 1.4 }) do
-			part("ConsoleCorner", V(0.36, 2.2, 0.36), V(x, 1.5, z), "Brass")
+	model.Name = "RollLeverModel"
+	for _, piece in ipairs(model:GetChildren()) do
+		local number = string.match(piece.Name, "^Lamp(%d)_")
+		if number then
+			piece.Name = "PlatformLamp"
+			piece:SetAttribute("Lamp", tonumber(number))
 		end
-	end
-	-- The desk leans toward the player.
-	local desk = CFrame.new(0, 2.72, 0) * CFrame.Angles(math.rad(-9), 0, 0)
-	part("Desk", V(6.7, 0.28, 3.5), desk, "Brass")
-	part("DeskInlay", V(6.2, 0.1, 3), desk * CFrame.new(0, 0.16, 0), "Dark")
-
-	-- Lamps, two rows of three, on the left half.
-	for number = 1, Config.MaxRollPlatforms do
-		local column, row = (number - 1) % 3, math.floor((number - 1) / 3)
-		local spot = desk * CFrame.new(-2.45 + column * 0.85, 0.24, -0.5 + row * 0.95)
-		part("LampBezel", V(0.14, 0.62, 0.62), spot * CFrame.Angles(0, 0, math.pi / 2), "Brass", Enum.PartType.Cylinder)
-		local lamp = part("PlatformLamp", V(0.2, 0.44, 0.44), spot * CFrame.new(0, 0.06, 0) * CFrame.Angles(0, 0, math.pi / 2), "Screen", Enum.PartType.Cylinder)
-		lamp:SetAttribute("Lamp", number)
-	end
-
-	-- The lever: a slotted plate, two brass cheeks, a pin, and the arm.
-	local x = 1.7
-	part("LeverPlate", V(1.9, 0.14, 2.7), desk * CFrame.new(x, 0.24, 0), "Brass")
-	part("LeverSlot", V(0.46, 0.06, 2.2), desk * CFrame.new(x, 0.31, 0), "Screen")
-	for _, side in ipairs({ -1, 1 }) do
-		part("LeverCheek", V(0.3, 1.5, 1.5), desk * CFrame.new(x + side * 0.48, 0.34, 0), "Iron", Enum.PartType.Cylinder)
-	end
-	local pin = desk * CFrame.new(x, 0.5, 0)
-	part("lever_trunnion", V(1.5, 0.3, 0.3), pin, "Brass", Enum.PartType.Cylinder)
-	-- It rests leaning back and is pulled toward the player.
-	local rest = pin * CFrame.Angles(math.rad(26), 0, 0)
-	local arm = part("Lever", V(2.5, 0.3, 0.3), rest * CFrame.new(0, 1.25, 0) * CFrame.Angles(0, 0, math.pi / 2), "Iron", Enum.PartType.Cylinder)
-	part("lever_collar", V(0.24, 0.5, 0.5), rest * CFrame.new(0, 2.3, 0) * CFrame.Angles(0, 0, math.pi / 2), "Brass", Enum.PartType.Cylinder)
-	local knob = part("lever_knob", Vector3.one * 0.82, rest * CFrame.new(0, 2.75, 0), "Copper", Enum.PartType.Ball)
-	knob.Color = Color3.fromRGB(196, 52, 44)
-	knob.Material = Enum.Material.SmoothPlastic
-	knob.Reflectance = 0.12
-	for _, moving in ipairs({ arm, knob, model.lever_collar }) do
-		moving.CanCollide = false
+		piece.Name = LEVER[piece.Name] or piece.Name
 	end
 	model:SetAttribute("Axis", frame.RightVector)
+	-- Scripts attach the roll prompt to this body.
+	local body = Finish.Part(model, "Thingy", V(6, 2.1, 2.8), frame * CFrame.new(0, 1.45, 0), "Iron")
+	body.Transparency = 1
+	body.CastShadow = false
 	model.PrimaryPart = body
-
-	-- A small steam gauge and a glowing gem, so the back row is not empty.
-	part("GaugeStem", V(0.24, 0.9, 0.24), desk * CFrame.new(-2.5, 0.6, 1.25), "Copper")
-	part("GaugeRim", V(0.22, 1, 1), desk * CFrame.new(-2.5, 1.3, 1.25) * CFrame.Angles(0, math.pi / 2, 0), "Brass", Enum.PartType.Cylinder)
-	part("GaugeFace", V(0.26, 0.78, 0.78), desk * CFrame.new(-2.5, 1.3, 1.22) * CFrame.Angles(0, math.pi / 2, 0), "Ivory", Enum.PartType.Cylinder)
-	part("GaugeNeedle", V(0.06, 0.34, 0.04), desk * CFrame.new(-2.5, 1.38, 1.07) * CFrame.Angles(0, 0, math.rad(-32)), "Screen")
 	model.Parent = plot
-	return model
 end
 
 -- Right-angled copper pipes from the console to each pedestal.

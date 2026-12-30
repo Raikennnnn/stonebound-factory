@@ -633,7 +633,7 @@ local function setupLot(lot)
 	for key, name in pairs({
 		BinChute = "bin_chute", BinLip = "bin_chute_lip", InBelt = "conv_deck", InDrop = "conveyor_in_drop_plate", RawBin = "ore_pickup_floor",
 		Funnel = "intake_funnel", Port = "output_port_mouth", OutLip = "output_chute_lip", OutBelt = "conveyor_out_belt", OutDrop = "conveyor_out_drop_plate",
-		RefinedBin = "refined_pickup_floor", RawLid = "ore_pickup_rim", RefinedLid = "refined_pickup_rim", Counter = "booth_counter",
+		RefinedBin = "refined_pickup_floor", Counter = "booth_counter",
 	}) do
 		parts[key] = find(name)
 		if not parts[key] then
@@ -642,22 +642,12 @@ local function setupLot(lot)
 		end
 	end
 
-	-- The bins come with fixed decoration stones; the real ones replace them.
-	for _, prefix in ipairs({ "ore_pickup_raw_ore", "refined_pickup_refined_stone" }) do
-		for _, child in ipairs(lot:GetDescendants()) do
-			if child:IsA("BasePart") and string.sub(child.Name, 1, #prefix) == prefix then
-				child.Transparency = 1
-			end
-		end
-	end
-
-	-- Open the bins and give each a wooden shelf for the pile.
-	for _, pair in ipairs({ { parts.RawLid, parts.RawBin, extractor }, { parts.RefinedLid, parts.RefinedBin, refinery } }) do
-		pair[1].Transparency = 1
+	-- Give each bin a wooden shelf for the pile.
+	for _, pair in ipairs({ { parts.RawBin, extractor }, { parts.RefinedBin, refinery } }) do
 		local shelf = newPart(Vector3.new(6.1, 0.25, 5.9), DARK_WOOD, Enum.Material.WoodPlanks)
 		shelf.Name = "BinShelf"
 		shelf.Anchored = true
-		shelf.CFrame = pair[3].Rotation + pair[2].Position + Vector3.new(0, BIN_SHELF - 0.1, 0)
+		shelf.CFrame = pair[2].Rotation + pair[1].Position + Vector3.new(0, BIN_SHELF - 0.1, 0)
 		shelf.Parent = folder
 		table.insert(extras, shelf)
 	end

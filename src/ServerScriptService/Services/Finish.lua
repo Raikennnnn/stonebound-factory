@@ -128,20 +128,4 @@ function Finish.Rod(parent, name, radius, from, to, lookName)
 	return Finish.Part(parent, name, Vector3.new(length, radius * 2, radius * 2), CFrame.lookAt((from + to) / 2, to, up) * CFrame.Angles(0, math.pi / 2, 0), lookName, Enum.PartType.Cylinder)
 end
 
--- Puts a square lantern where the model had a round lamp, and keeps the light.
-function Finish.SquareLamp(orb)
-	local size = math.clamp(orb.Size.Y * 0.62, 0.7, 1.6)
-	local foot = orb.Position - Vector3.new(0, orb.Size.Y / 2, 0)
-	local glass = Finish.Part(orb.Parent, orb.Name, Vector3.new(size * 0.8, size, size * 0.8), CFrame.new(foot + Vector3.new(0, size / 2, 0)), "Lamp")
-	local cap = Finish.Part(orb.Parent, "LampCap", Vector3.new(size * 1.2, size * 0.2, size * 1.2), CFrame.new(foot + Vector3.new(0, size * 1.08, 0)), "Brass")
-	Finish.Part(orb.Parent, "LampCapTop", Vector3.new(size * 0.7, size * 0.2, size * 0.7), cap.CFrame + Vector3.new(0, size * 0.2, 0), "Brass")
-	for _, child in ipairs(orb:GetChildren()) do
-		if child:IsA("Light") then
-			child.Parent = glass
-		end
-	end
-	orb:Destroy()
-	return glass
-end
-
 return Finish

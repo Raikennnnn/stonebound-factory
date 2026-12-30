@@ -646,15 +646,16 @@ function WorldBuilder.CreateLot(lotIndex, owner)
 	spawn.Parent = plot
 
 	MapPieces.LotWalls(plot)
+	MapPieces.LotItems(plot)
 	SellBooth.Build(plot)
 
-	-- Make every visible piece of the imported lot solid; the machines bring
-	-- their own blocks (MachineModels). Mesh collision
+	-- Make every visible piece of the imported lot solid; the machines and the
+	-- modeled pieces bring their own blocks (MachineModels, MapPieces). Mesh collision
 	-- fidelity is authored on the template as PreciseConvexDecomposition;
 	-- this runtime pass preserves exact model-sized collision on every clone.
 	local solidPartCount = 0
 	for _, descendant in ipairs(plot:GetDescendants()) do
-		if descendant:IsA("BasePart") and descendant ~= rigRoot and descendant.Transparency < 1 and not descendant:GetAttribute("Machine") then
+		if descendant:IsA("BasePart") and descendant ~= rigRoot and descendant.Transparency < 1 and not descendant:GetAttribute("Machine") and not descendant:GetAttribute("Modeled") then
 			descendant.CanCollide = true
 			descendant.CanQuery = true
 			descendant.CanTouch = true
