@@ -121,11 +121,4 @@ function Finish.Column(parent, name, radius, height, position, lookName)
 	return Finish.Part(parent, name, Vector3.new(height, radius * 2, radius * 2), CFrame.new(position) * CFrame.Angles(0, 0, math.pi / 2), lookName, Enum.PartType.Cylinder)
 end
 
--- A rod between two points.
-function Finish.Rod(parent, name, radius, from, to, lookName)
-	local length = (to - from).Magnitude
-	local up = math.abs((to - from).Unit.Y) > 0.99 and Vector3.xAxis or Vector3.yAxis
-	return Finish.Part(parent, name, Vector3.new(length, radius * 2, radius * 2), CFrame.lookAt((from + to) / 2, to, up) * CFrame.Angles(0, math.pi / 2, 0), lookName, Enum.PartType.Cylinder)
-end
-
 return Finish

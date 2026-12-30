@@ -1,5 +1,6 @@
 -- Places the small modeled pieces of the map and the lots: lamps, benches,
--- walls, pines, cliffs, belts, stairs, engines, desks, bins and boards. The models are in ServerStorage.Models.Plaza like the
+-- walls, rails, bridges, floor pieces, minerals, pines, cliffs, belts, stairs,
+-- engines, desks, bins and boards. The models are in ServerStorage.Models.Plaza like the
 -- buildings, in their own frame: the foot at 0, 0, 0 and the front along -Z.
 -- Players bump into the invisible "Solid" blocks only; "Modeled" keeps
 -- WorldBuilder from making the visible pieces solid.
@@ -106,6 +107,178 @@ function MapPieces.RailLamps(map)
 			light.Parent = lamp.Glass
 		end
 		piece:Destroy()
+	end
+	folder.Parent = map
+end
+
+---------------------------------------------------------------------------
+
+local BAY = 18 -- studs between two posts of a rail
+local WALK = 23.05 -- the floor of the plaza, the bridges and the terrace
+local RAIL_TOP, EDGE_TOP = WALK + 3.75, WALK + 6.42
+
+local function block(parent, size, frame)
+	local part = Instance.new("Part")
+	part.Name = "Solid"
+	part.Size, part.CFrame = size, frame
+	part.Anchored, part.CanTouch, part.CastShadow = true, false, false
+	part.Transparency = 1
+	part.Parent = parent
+end
+
+-- The height for the lamp on a rail, by the name of the lamp.
+function MapPieces.RailHeight(name)
+	return string.find(name, "^lot_rail") and EDGE_TOP or RAIL_TOP
+end
+
+-- The rails of buildings that are gone (the old Event Forge had some) are not
+-- in this list; Shops and Landmarks take those out.
+local RAILS = { "^lot_rail_", "^plaza_rail_", "^terrace_rail_", "^bridge_%a+_rail_", "^eggshop_causeway_rail_" }
+
+local function isRail(name)
+	for _, pattern in ipairs(RAILS) do
+		if string.find(name, pattern) then
+			return not string.find(name, "_lamp_")
+		end
+	end
+	return false
+end
+
+-- Every straight run of the first map was four bars and many posts. The rails
+-- around the lots stood in the side of the platform, so they become its wall
+-- with a low curb on top; the others become a rail lower than a player.
+function MapPieces.Rails(map)
+	local folder = Instance.new("Model")
+	folder.Name = "Rails"
+	local runs, decks, ends = {}, {}, {}
+	for _, piece in ipairs(map:GetChildren()) do
+		if piece:IsA("BasePart") then
+			if string.find(piece.Name, "^lot_deck") then
+				table.insert(decks, piece.Position)
+			elseif isRail(piece.Name) then
+				if string.find(piece.Name, "_top_rail%d*$") then
+					local size, along = piece.Size, piece.Size.X > piece.Size.Z
+					table.insert(runs, {
+						Middle = V(piece.Position.X, WALK, piece.Position.Z),
+						Axis = along and Vector3.xAxis or Vector3.zAxis,
+						Long = math.max(size.X, size.Z),
+						Lot = string.find(piece.Name, "^lot_rail") ~= nil,
+					})
+				end
+				piece:Destroy()
+			end
+		end
+	end
+	for _, run in ipairs(runs) do
+		local out = V(run.Axis.Z, 0, run.Axis.X)
+		if run.Lot then
+			-- The front of the wall looks away from its own lot.
+			local near = decks[1]
+			for _, deck in ipairs(decks) do
+				if ((deck - run.Middle) * V(1, 0, 1)).Magnitude < ((near - run.Middle) * V(1, 0, 1)).Magnitude then
+					near = deck
+				end
+			end
+			if (run.Middle - near):Dot(out) < 0 then
+				out = -out
+			end
+		end
+		local frame = CFrame.lookAlong(run.Middle, out)
+		local bays = math.max(1, math.round(run.Long / BAY))
+		local wide = run.Long / bays
+		local set = run.Lot and "LotEdge" or "Rail"
+		for bay = 0, bays - 1, 2 do
+			local pair = bay + 1 < bays
+			local x = -run.Long / 2 + wide * (bay + (pair and 1 or 0.5))
+			MapPieces.Place(folder, pair and set or set .. "Half", frame * CFrame.new(x, 0, 0), V(wide / BAY, 1, 1))
+		end
+		for _, side in ipairs({ -1, 1 }) do
+			local at = (frame * CFrame.new(side * run.Long / 2, 0, 0)).Position
+			local key = string.format("%d,%d", math.round(at.X), math.round(at.Z))
+			if not ends[key] then
+				ends[key] = true
+				MapPieces.Place(folder, set .. "Post", CFrame.lookAlong(at, out))
+			end
+		end
+		local high = run.Lot and 6.3 or 3.7
+		block(folder, V(run.Long, high, run.Lot and 1.5 or 0.8), frame * CFrame.new(0, high / 2, 0))
+	end
+	folder.Parent = map
+end
+
+local DECK_LONG = 28
+
+-- Planks between iron beams instead of one box with bars across it.
+function MapPieces.Bridges(map)
+	local folder = Instance.new("Model")
+	folder.Name = "Bridges"
+	for _, piece in ipairs(map:GetChildren()) do
+		if piece:IsA("BasePart") and (string.find(piece.Name, "^bridge_") or string.find(piece.Name, "^eggshop_causeway")) then
+			if string.find(piece.Name, "_plank_band%d*$") then
+				piece:Destroy()
+			elseif string.find(piece.Name, "_deck$") then
+				local size = piece.Size
+				local count = math.max(1, math.round(size.X / DECK_LONG))
+				local long = size.X / count
+				for index = 1, count do
+					local at = piece.Position + V(-size.X / 2 + (index - 0.5) * long, -size.Y / 2, 0)
+					MapPieces.Place(folder, "Deck", CFrame.new(at), V(long / DECK_LONG, 1, 1))
+				end
+				piece:Destroy()
+			end
+		end
+	end
+	folder.Parent = map
+end
+
+-- The vents and the medallions in the floor of the plaza. "vent_glow" stays,
+-- unseen: the steam comes out of it (MapRuntime).
+function MapPieces.Floor(map)
+	local folder = Instance.new("Model")
+	folder.Name = "FloorPieces"
+	for _, piece in ipairs(map:GetChildren()) do
+		if piece:IsA("BasePart") then
+			local at = CFrame.new(piece.Position.X, WALK, piece.Position.Z)
+			if string.find(piece.Name, "^vent_frame") then
+				MapPieces.Place(folder, "Vent", at)
+				piece:Destroy()
+			elseif string.find(piece.Name, "^vent_louvre") then
+				piece:Destroy()
+			elseif string.find(piece.Name, "^vent_glow") then
+				piece.Transparency = 1
+			elseif string.find(piece.Name, "^floor_rune") then
+				MapPieces.Place(folder, "Medallion", at)
+				piece:Destroy()
+			end
+		end
+	end
+	folder.Parent = map
+end
+
+-- The minerals on the land stood in groups of three single crystals.
+function MapPieces.Minerals(map, land)
+	local folder = Instance.new("Model")
+	folder.Name = "Minerals"
+	local random, groups = Random.new(31), {}
+	for _, piece in ipairs(map:GetChildren()) do
+		if piece:IsA("BasePart") and string.find(piece.Name, "^mineral_shard") then
+			local at, home = piece.Position * V(1, 0, 1), nil
+			for _, group in ipairs(groups) do
+				if (group.At - at).Magnitude < 20 then
+					home = group
+				end
+			end
+			if home then
+				home.Tall = math.max(home.Tall, piece.Size.Y)
+			else
+				table.insert(groups, { At = at, Tall = piece.Size.Y })
+			end
+			piece:Destroy()
+		end
+	end
+	for index, group in ipairs(groups) do
+		local scale = math.clamp(group.Tall / 17, 0.8, 1.3)
+		MapPieces.Place(folder, index % 2 == 0 and "ShardA" or "ShardB", CFrame.new(group.At + V(0, land, 0)) * CFrame.Angles(0, random:NextNumber(0, 6.28), 0), scale)
 	end
 	folder.Parent = map
 end
@@ -243,7 +416,42 @@ local function placeBin(plot, machine, prefix, name)
 	end
 end
 
+local STEPS_TOP = 2.9 -- height of the gate in the model of the steps
+
+-- The steps at both gates, the medallions in the floor and the plate where raw
+-- stones go into the Refinery. The old steps stay, unseen: players walk on them.
+local function layFloor(plot)
+	local home = plot:GetPivot()
+	for name, turn in pairs({ entrance_threshold = 0, back_threshold = math.pi }) do
+		local gate = plot:FindFirstChild(name)
+		if gate then
+			local at = home:PointToObjectSpace(gate.Position)
+			MapPieces.Place(plot, "LotSteps", home * CFrame.new(at.X, at.Y + gate.Size.Y / 2 - STEPS_TOP, at.Z) * CFrame.Angles(0, turn, 0))
+		end
+	end
+	for _, piece in ipairs(plot:GetChildren()) do
+		if piece:IsA("BasePart") then
+			if string.find(piece.Name, "^entrance_") or string.find(piece.Name, "^back_") then
+				piece.Transparency = 1
+				piece.CanCollide, piece.CanQuery = true, true
+			elseif string.find(piece.Name, "^floor_rune") then
+				MapPieces.Place(plot, "Medallion", CFrame.new(piece.Position - V(0, piece.Size.Y / 6, 0)), 0.32)
+				piece:Destroy()
+			elseif string.find(piece.Name, "^refinery_deposit_ring") then
+				piece:Destroy()
+			end
+		end
+	end
+	local pad = plot:FindFirstChild("RefineryDepositAnchor")
+	if pad then
+		pad.Transparency = 1
+		pad.CanCollide = false
+		MapPieces.Place(plot, "DropPad", (home * LotSpace.Places.Refinery).Rotation + pad.Position - V(0, pad.Size.Y / 2, 0))
+	end
+end
+
 function MapPieces.LotItems(plot)
+	layFloor(plot)
 	placeBoard(plot, "board_luck")
 	placeBoard(plot, "board_index")
 	placeBin(plot, "Extractor", "ore_pickup", "ore_bin")

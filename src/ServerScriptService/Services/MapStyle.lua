@@ -3,7 +3,6 @@
 -- working signs, and warmer light.
 
 local Lighting = game:GetService("Lighting")
-local ServerStorage = game:GetService("ServerStorage")
 
 local Finish = require(script.Parent.Finish)
 local MapPieces = require(script.Parent.MapPieces)
@@ -20,10 +19,6 @@ local MapStyle = {}
 local V = Vector3.new
 local SHIFT = MapPlace.Shift
 local LAND = 20.7 -- the grass around the lots
-
-local function stemOf(name)
-	return (string.gsub(name, "%d+$", ""))
-end
 
 local function pieces(map, pattern)
 	local list = {}
@@ -54,8 +49,8 @@ end
 
 ---------------------------------------------------------------------------
 
--- Rails and their lamps were as thick as a player.
-local function slimRails(map)
+-- The lamps on the rails were as thick as a player, and stood on taller rails.
+local function slimLamps(map)
 	local bases = {}
 	local function key(piece)
 		return string.format("%d,%d", math.floor(piece.Position.X + 0.5), math.floor(piece.Position.Z + 0.5))
@@ -67,16 +62,8 @@ local function slimRails(map)
 		local base = bases[key(piece)]
 		if base then
 			scaleAround({ piece }, base, 0.5)
-		end
-	end
-	for _, piece in ipairs(map:GetChildren()) do
-		if piece:IsA("BasePart") and string.find(piece.Name, "_rail_") and not string.find(piece.Name, "_lamp_") then
-			local stem = stemOf(piece.Name)
-			if string.find(stem, "_post$") then
-				piece.Size *= V(0.6, 1, 0.6)
-			elseif string.find(stem, "_top_rail$") or string.find(stem, "_mid_rail$") or string.find(stem, "_kick$") then
-				local s = piece.Size
-				piece.Size = s.X > s.Z and s * V(1, 0.65, 0.6) or s * V(0.6, 0.65, 1)
+			if string.find(piece.Name, "_rail_") then
+				piece.CFrame += V(0, MapPieces.RailHeight(piece.Name) - base.Y, 0)
 			end
 		end
 	end
@@ -94,8 +81,6 @@ local BUILDINGS = {
 	-- Stone Gallery, closer to the spawn than before
 	{ Patterns = { "^featured_stone" }, Around = V(-384, GROUND, -98.55) + SHIFT, Factor = 0.45, Move = V(-52, 0, 0) },
 	{ Patterns = { "^spawn_path" }, Around = V(-555.05, GROUND, -98.55) + SHIFT, Factor = 0.6 },
-	-- The rail on the way to the eggs was higher than a player.
-	{ Patterns = { "^eggshop_causeway_rail" }, Around = V(-208, 23.3, -98.55) + SHIFT, Factor = V(1, 0.58, 1) },
 	{ Patterns = { "^eggshop_platform_base" }, Around = V(-199, 23.4, -98.55) + SHIFT, Factor = V(0.52, 1, 0.52) },
 }
 local function shrinkLandmarks(map)
@@ -114,17 +99,6 @@ local function shrinkLandmarks(map)
 				piece.CFrame += building.Move
 			end
 		end
-	end
-	-- Floor vents, each around its own frame
-	local vents = pieces(map, "^vent_")
-	for _, frame in ipairs(pieces(map, "^vent_frame")) do
-		local middle, near = frame.Position, {}
-		for _, piece in ipairs(vents) do
-			if (piece.Position - middle).Magnitude < 20 then
-				table.insert(near, piece)
-			end
-		end
-		scaleAround(near, middle * V(1, 0, 1) + V(0, GROUND + 0.4, 0), V(0.5, 0.7, 0.5))
 	end
 end
 
@@ -180,21 +154,6 @@ end
 
 ---------------------------------------------------------------------------
 
-local function rockTemplate()
-	local models = ServerStorage:FindFirstChild("Models")
-	local lot = models and models:FindFirstChild("PlayerLot")
-	local boulder = lot and lot:FindFirstChild("boulder", true)
-	if not boulder then
-		return nil
-	end
-	local rock = boulder:Clone()
-	rock:ClearAllChildren()
-	rock.Anchored = true
-	rock.CanTouch = false
-	Finish.Set(rock, "Rock")
-	return rock
-end
-
 -- The waterfalls stood sideways between two boxes, with their pools under the
 -- grass. Now each one falls toward the plaza, between crags.
 local FALLS_X, FALL = 512, V(37, 62, 6) -- from the middle of the plaza; the size of the water
@@ -209,14 +168,19 @@ local function setFalls(map, folder, random)
 		local foot = V(MapPlace.Middle.X + side * FALLS_X, LAND, sheet.Position.Z)
 		sheet.Size = FALL
 		sheet.CFrame = CFrame.lookAlong(foot + V(0, FALL.Y / 2, 0), toPlaza)
+		local middle = foot + toPlaza * 24
 		for name, height in pairs({ waterfall_pool = 0.4, waterfall_pool_rim = 0.1 }) do
 			local pool = map:FindFirstChild(name .. number)
 			if pool then
 				local wide = name == "waterfall_pool" and 46 or 52
 				pool.Size = V(wide, pool.Size.Y, wide)
-				pool.CFrame = CFrame.new(foot + toPlaza * 24 + V(0, height, 0))
+				pool.CFrame = CFrame.new(middle + V(0, height, 0))
+				if name == "waterfall_pool_rim" then
+					pool.Transparency = 1 -- keeps players out of the rocks
+				end
 			end
 		end
+		MapPieces.Place(folder, "PoolRocks", CFrame.new(middle) * CFrame.Angles(0, random:NextNumber(0, 6.28), 0))
 		for _, spot in ipairs({ { -37, 1, 0.92 }, { 37, 1, 0.84 }, { 0, -28, 1 } }) do
 			local base = foot + V(0, 0, spot[1]) + toPlaza * spot[2]
 			MapPieces.Place(folder, "Shoulder", CFrame.lookAlong(base, toPlaza) * CFrame.Angles(0, random:NextNumber(-0.12, 0.12), 0), V(0.9, spot[3], 0.9))
@@ -274,7 +238,6 @@ end
 
 -- Modeled pines where the first map had a cone on a post, and bushes around them.
 local function growTrees(map)
-	local template = rockTemplate()
 	local random = Random.new(12)
 	local folder = Instance.new("Model")
 	folder.Name = "Greenery"
@@ -289,20 +252,19 @@ local function growTrees(map)
 	end
 	for _, spot in ipairs(spots) do
 		MapPieces.Pine(map, spot.Foot, 30 + spot.Tall * random:NextNumber(0.75, 1), random)
-		if template then
-			for _ = 1, 2 do
-				local angle, far = random:NextNumber(0, 6.28), random:NextNumber(5, 13)
-				local foot = spot.Foot + V(math.cos(angle) * far, 0, math.sin(angle) * far)
-				local hit = workspace:Raycast(foot + V(0, 60, 0), V(0, -120, 0))
-				if hit and hit.Material == Enum.Material.Grass then
-					local s = random:NextNumber(3, 6)
-					local bush = template:Clone()
+		for _ = 1, 2 do
+			local angle, far = random:NextNumber(0, 6.28), random:NextNumber(5, 13)
+			local foot = spot.Foot + V(math.cos(angle) * far, 0, math.sin(angle) * far)
+			local hit = workspace:Raycast(foot + V(0, 60, 0), V(0, -120, 0))
+			if hit and hit.Material == Enum.Material.Grass then
+				local model = MapPieces.Place(folder, "Shrub", CFrame.new(hit.Position) * CFrame.Angles(0, angle, 0), random:NextNumber(0.6, 1.15))
+				for _, bush in ipairs(model and model:GetChildren() or {}) do
 					bush.Name = "Bush"
-					bush.Size = V(s, s * 0.8, s)
-					bush.CFrame = CFrame.new(hit.Position + V(0, s * 0.25, 0)) * CFrame.Angles(0, angle, 0)
-					Finish.Set(bush, "Leaves")
 					bush.Color = bush.Color:Lerp(Color3.fromRGB(150, 180, 80), random:NextNumber(0, 0.25))
 					bush.Parent = folder
+				end
+				if model then
+					model:Destroy()
 				end
 			end
 		end
@@ -385,7 +347,11 @@ function MapStyle.Apply(map)
 	map:SetAttribute("Styled", true)
 	Finish.Apply(map)
 	clearZones(map)
-	slimRails(map)
+	slimLamps(map)
+	MapPieces.Rails(map)
+	MapPieces.Bridges(map)
+	MapPieces.Floor(map)
+	MapPieces.Minerals(map, LAND)
 	shrinkLandmarks(map)
 	buildStacks(map)
 	Landmarks.Build(map)

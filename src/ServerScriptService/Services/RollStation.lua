@@ -106,20 +106,27 @@ local function buildConsole(plot, floor)
 	model.Parent = plot
 end
 
+local PIPE_LONG = 6 -- how long the model of a pipe is
+
 -- Right-angled copper pipes from the console to each pedestal.
 local function buildPipes(plot, console, floors)
 	local folder = Instance.new("Model")
 	folder.Name = "RollPipes"
-	local height = V(0, 0.34, 0)
 	local function run(points)
 		for index = 1, #points - 1 do
-			Finish.Rod(folder, "RollPipe", 0.2, points[index] + height, points[index + 1] + height, "Copper")
+			local from, to = points[index], points[index + 1]
+			local long = (to - from).Magnitude
+			local count = math.max(1, math.round(long / PIPE_LONG))
+			for step = 1, count do
+				local at = from:Lerp(to, (step - 0.5) / count)
+				MapPieces.Place(folder, "RollPipe", CFrame.lookAt(at, to) * CFrame.Angles(0, math.pi / 2, 0), V(long / count / PIPE_LONG, 1, 1))
+			end
 			if index > 1 then
-				Finish.Part(folder, "RollPipeJoint", Vector3.one * 0.56, CFrame.new(points[index] + height), "Brass", Enum.PartType.Ball)
+				MapPieces.Place(folder, "RollJoint", CFrame.lookAt(from, to))
 			end
 		end
 		local last = points[#points]
-		Finish.Part(folder, "RollPipeEnd", V(0.8, 0.7, 0.8), CFrame.new(last + V(0, 0.35, 0)), "Brass")
+		MapPieces.Place(folder, "RollEnd", CFrame.lookAt(last, points[#points - 1]) * CFrame.Angles(0, math.pi / 2, 0))
 	end
 	for _, floor in ipairs(floors) do
 		local offset = floor - console
